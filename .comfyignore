@@ -1,0 +1,29 @@
+# Left out of the Comfy Registry package (comfy node publish). Git clones still
+# have everything. tests/unit/test_package_contents.py holds these rules to what
+# ComfyUI needs at run time; keep each one anchored to the root with a leading /.
+# An unanchored "tools/" or "tests/" would also match a folder of that name
+# inside kikostats/ or web/.
+
+# Development folders
+/tests/
+/tools/
+/.github/
+
+# Docs, screenshots and example workflows used only on GitHub. ComfyUI only reads
+# example workflows from *.json directly inside examples/, and there are none.
+/docs/
+/examples/
+
+# Development files
+/Makefile
+/pytest.ini
+/requirements-dev.txt
+/TESTING.md
+/.gitignore
+/.gitattributes
+
+# Agent and contributor docs
+/CLAUDE.md
+/AGENTS.md
+/CONTRIBUTING.md
+/CODE_OF_CONDUCT.md

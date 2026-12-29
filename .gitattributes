@@ -1,0 +1,12 @@
+# Text files keep LF in the repository; Git picks the line endings on checkout.
+* text=auto
+
+# Images are never converted.
+*.png binary
+
+# Pinned ComfyAssets Toolkit copies are compared byte for byte with the SHA-256
+# recorded in web/ui/TOOLKIT.md (tests/js/toolkit-pin.test.mjs). Git must never
+# convert their line endings, which Git for Windows does by default
+# (core.autocrlf=true).
+/web/ui/core.js -text
+/web/ui/controls.css -text
