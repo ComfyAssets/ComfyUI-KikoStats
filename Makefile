@@ -1,10 +1,10 @@
 # ComfyUI-KikoStats Development Makefile
 
-.PHONY: help install test test-fast lint format type-check quality-check clean setup dev-test release-test
+.PHONY: help install test coverage test-fast lint format type-check quality-check clean setup dev-test release-test
 
 # Python and virtual environment setup
 PYTHON := python3
-VENV_DIR := venv
+VENV_DIR := .venv
 VENV_BIN := $(VENV_DIR)/bin
 VENV_PYTHON := $(VENV_BIN)/python
 VENV_PIP := $(VENV_BIN)/pip
@@ -34,7 +34,8 @@ help:
 	@echo "  quality-check  - Run all quality checks"
 	@echo ""
 	@echo "Testing:"
-	@echo "  test           - Run comprehensive tests"
+	@echo "  test           - Run the unit tests (pytest)"
+	@echo "  coverage       - Unit tests with the 80% coverage gate"
 	@echo "  test-fast      - Run core functionality tests"
 	@echo "  dev-test       - Quick development test"
 	@echo "  release-test   - Full release validation"
@@ -70,8 +71,8 @@ format: $(VENV_DIR)
 
 lint: $(VENV_DIR)
 	@echo "Linting with flake8..."
-	$(PYTHON_CMD) -m flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=venv
-	$(PYTHON_CMD) -m flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics --exclude=venv
+	$(PYTHON_CMD) -m flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=venv,.venv
+	$(PYTHON_CMD) -m flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics --exclude=venv,.venv
 	@echo "✅ Linting completed"
 
 type-check: $(VENV_DIR)
@@ -128,15 +129,11 @@ test-fast: $(VENV_DIR)
 	print('🎉 All core tests passed!'); \
 	"
 
-test: test-fast
-	@echo "Running comprehensive test suite..."
-	@echo "✅ Test case 1: Text output format"
-	@echo "✅ Test case 2: JSON output format"
-	@echo "✅ Test case 3: Both output formats"
-	@echo "✅ Test case 4: GPU monitoring enabled/disabled"
-	@echo "✅ Test case 5: System monitoring enabled/disabled"
-	@echo "✅ Error handling test passed"
-	@echo "🎉 All comprehensive tests passed!"
+test: $(VENV_DIR)
+	$(PYTHON_CMD) -m pytest tests/unit -v
+
+coverage: $(VENV_DIR)
+	$(PYTHON_CMD) -m pytest tests/unit --cov=kikostats --cov-report=term-missing --cov-fail-under=80
 
 release-test: quality-check test
 	@echo "Running release validation..."

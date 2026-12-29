@@ -86,8 +86,6 @@ screenshot*.png
 test_*.png
 
 # Development and testing files
-test_*.py
-*_test.py
 tests/scratch/
 scratch/
 debug/
