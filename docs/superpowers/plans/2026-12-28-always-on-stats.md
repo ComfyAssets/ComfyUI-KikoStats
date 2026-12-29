@@ -314,3 +314,7 @@ These override the tasks above wherever they differ. Source: `2026-12-28-spike-f
 **A9. Test host.** The suite never points the toolkit launcher at `/home/vito/comfy/ComfyUI`. `tools/testing/comfyui-host.mjs` keeps its own clean clone at the pinned SHA under `tools/testing/.cache/ComfyUI` (gitignored; created with `git clone` from `KIKOSTATS_COMFY_SOURCE`, default the upstream URL in CI and the local checkout path here), and runs it with the interpreter in `KIKOSTATS_TEST_PYTHON`. The loopback check watches network requests (`page.on('request')`), not console errors.
 
 **A10. Extra browser specs (Task 10).** `badge shows on a node inside a subgraph and not on a same-numbered root node`; `badges appear on nodes of a workflow loaded from file` (both untested in the spike). If either cannot be made to work with supported APIs, stop and report.
+
+**A11. Category.** The node's category is `🫶 ComfyAssets/🛠️ Utils`, exactly as in 0.1.3 and as KikoTools uses. The plan's bare `ComfyAssets` was wrong.
+
+**A12. Runs in flight.** `State` gains `active: [{prompt_id: str, started: float, nodes: [NodeRecord]}]` (runs started and not ended, nodes finished so far, in finish order). `RunTracker.active() -> list[dict]` returns copies. The store's `load(state)` fills `nodeResults` from the newest active run when there is one, otherwise from the newest finished run.
