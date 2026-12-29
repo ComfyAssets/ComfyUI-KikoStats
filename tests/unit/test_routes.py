@@ -1,6 +1,8 @@
 import asyncio
 import threading
 
+import pytest
+
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from fakes import make_pynvml, make_torch
@@ -110,3 +112,53 @@ def test_state_route_builds_the_state_off_the_event_loop(modules, monkeypatch):
     assert body == {"ok": True}
     assert len(built_on) == 1
     assert built_on[0] is not loop_thread
+
+
+def post_interval(sampler, **request):
+    routes = web.RouteTableDef()
+    register_routes(routes, sampler, RunTracker(), per_node=True)
+
+    async def send():
+        app = web.Application()
+        app.add_routes(routes)
+        async with TestClient(TestServer(app)) as client:
+            response = await client.post("/kikostats/interval", **request)
+            return response.status, await response.json()
+
+    return asyncio.run(send())
+
+
+def test_interval_route_sets_clamped_interval():
+    sampler = Sampler(lambda sample: None)
+
+    assert post_interval(sampler, json={"seconds": 2.5}) == (200, {"seconds": 2.5})
+    assert sampler.interval == 2.5
+    assert post_interval(sampler, json={"seconds": 60}) == (200, {"seconds": 5.0})
+    assert post_interval(sampler, json={"seconds": 0}) == (200, {"seconds": 0.5})
+    assert sampler.interval == 0.5
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"seconds": "abc"}',
+        '{"seconds": null}',
+        '{"seconds": NaN}',
+        '{"seconds": Infinity}',
+        "{}",
+        '{"seconds": true}',
+        "[1]",
+        "not json",
+        "",
+    ],
+)
+def test_interval_route_rejects_non_numeric(body):
+    sampler = Sampler(lambda sample: None, interval=2.0)
+
+    status, answer = post_interval(
+        sampler, data=body, headers={"Content-Type": "application/json"}
+    )
+
+    assert status == 400
+    assert "seconds" in answer["error"]
+    assert sampler.interval == 2.0

@@ -38,7 +38,10 @@ def test_setup_twice_starts_one_sampler(modules, monkeypatch):
 
     assert runtime.current() is first
     assert len(sampler_threads()) == 1
-    assert [route.path for route in server.routes] == ["/kikostats/state"]
+    assert [route.path for route in server.routes] == [
+        "/kikostats/state",
+        "/kikostats/interval",
+    ]
 
 
 def test_setup_broadcasts_samples_and_run_events(modules, monkeypatch):
@@ -110,7 +113,10 @@ def test_custom_node_entry_point_registers_and_starts(modules, monkeypatch):
                 "ResourceMonitor": "Resource Monitor"
             }
             assert package.WEB_DIRECTORY == "./web"
-            assert [route.path for route in server.routes] == ["/kikostats/state"]
+            assert [route.path for route in server.routes] == [
+                "/kikostats/state",
+                "/kikostats/interval",
+            ]
         finally:
             package.kikostats.runtime.teardown()
     finally:

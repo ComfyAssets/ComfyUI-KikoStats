@@ -1,7 +1,8 @@
 """HTTP routes: what a browser tab needs to fill itself in when it opens."""
 
 import asyncio
-from typing import Any
+import math
+from typing import Any, Optional
 
 from aiohttp import web
 
@@ -18,8 +19,20 @@ def build_state(sampler: Any, tracker: Any, per_node: bool) -> dict:
     }
 
 
+def parse_interval(body: Any) -> Optional[float]:
+    """The `seconds` of an interval request, or None when it is not a finite number."""
+    seconds = body.get("seconds") if isinstance(body, dict) else None
+    if (
+        isinstance(seconds, bool)
+        or not isinstance(seconds, (int, float))
+        or not math.isfinite(seconds)
+    ):
+        return None
+    return float(seconds)
+
+
 def register_routes(routes: Any, sampler: Any, tracker: Any, per_node: bool) -> None:
-    """Add GET /kikostats/state to a ComfyUI route table."""
+    """Add GET /kikostats/state and POST /kikostats/interval to a ComfyUI route table."""
 
     @routes.get("/kikostats/state")
     async def get_state(request: web.Request) -> web.Response:
@@ -27,3 +40,16 @@ def register_routes(routes: Any, sampler: Any, tracker: Any, per_node: bool) -> 
         # so it must not run on the server's event loop.
         state = await asyncio.to_thread(build_state, sampler, tracker, per_node)
         return web.json_response(state)
+
+    @routes.post("/kikostats/interval")
+    async def post_interval(request: web.Request) -> web.Response:
+        try:
+            body = await request.json()
+        except Exception:
+            body = None
+        seconds = parse_interval(body)
+        if seconds is None:
+            return web.json_response(
+                {"error": "seconds must be a finite number"}, status=400
+            )
+        return web.json_response({"seconds": sampler.set_interval(seconds)})

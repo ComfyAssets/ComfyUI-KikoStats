@@ -1,5 +1,6 @@
 // The KikoStats sidebar panel: live meters, a Free memory button and the run table.
 
+import { resolveNode } from '../badges/index.js';
 import { createButton, createScope, mountTheme } from '../ui/core.js';
 import { element, ensureStylesheet } from './dom.js';
 import { mountMeters } from './meters.js';
@@ -7,14 +8,14 @@ import { mountRunTable } from './run-table.js';
 
 const FREE_REQUEST = { unload_models: true, free_memory: true };
 
-/** Select the node a table row stands for and bring it into view. A node that is gone does nothing. */
+/** Show the node a table row stands for: select and centre it. A node that is gone does nothing. */
 export function focusNode(app, displayNodeId) {
-    // A node inside a subgraph is reported as "4:2"; the outermost node (4) is the one on the root canvas.
-    const [rootId] = String(displayNodeId).split(':');
-    const node = (app.rootGraph ?? app.graph)?.getNodeById?.(rootId);
-    if (!node) return;
-    app.canvas.selectNode?.(node);
-    app.canvas.centerOnNode?.(node);
+    // For a node inside a subgraph ("4:2") this is the outermost node (4), on the root canvas.
+    const rootNode = resolveNode(app, displayNodeId)?.rootNode;
+    if (!rootNode) return;
+    if (app.canvas.graph !== rootNode.graph) app.canvas.setGraph?.(rootNode.graph);
+    app.canvas.selectNode?.(rootNode);
+    app.canvas.centerOnNode?.(rootNode);
 }
 
 function freeMemoryControl(api, scope) {
