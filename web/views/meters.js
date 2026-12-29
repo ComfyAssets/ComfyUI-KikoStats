@@ -104,6 +104,7 @@ export function mountMeters(container, { store, compact = false }) {
         shownSamples = state.samples;
         const model = meterModel(state.samples);
         if (!state.samples.length) {
+            observer.disconnect(); // the charts it watched are about to be removed
             layout = null;
             cells = [];
             root.replaceChildren(element('p', 'ks-note', 'Waiting for the first sample…'));

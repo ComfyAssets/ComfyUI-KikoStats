@@ -4,7 +4,7 @@
 import { api } from '../../scripts/api.js';
 import { app } from '../../scripts/app.js';
 import { CONTENT_SETTING, mountBadges, REVISION_SETTING, SHOW_SETTING } from './badges/index.js';
-import { followServer } from './live.js';
+import { followServer, keepSampleInterval } from './live.js';
 import { attachMetersView, isResourceMonitor } from './resource_monitor_node.js';
 import { createStore } from './store.js';
 import { mountPanel } from './views/panel.js';
@@ -23,16 +23,7 @@ function unmountPanel() {
     disposePanel = null;
 }
 
-async function applySampleInterval(seconds) {
-    if (!Number.isFinite(Number(seconds))) return;
-    try {
-        const response = await api.fetchApi('/kikostats/interval', { method: 'POST',
-            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds: Number(seconds) }) });
-        if (!response.ok) throw new Error(`KikoStats could not set the sample interval (status ${response.status})`);
-    } catch (error) {
-        reportError(error);
-    }
-}
+const sampleInterval = keepSampleInterval(api, () => app.extensionManager.setting.get(INTERVAL_SETTING), { onError: reportError });
 
 app.registerExtension({
     name: 'KikoStats',
@@ -43,7 +34,7 @@ app.registerExtension({
             type: 'combo', defaultValue: 'time+vram', onChange: () => badges.refresh(),
             options: [{ text: 'Time', value: 'time' }, { text: 'Time and peak VRAM', value: 'time+vram' }] },
         { id: INTERVAL_SETTING, category: ['KikoStats', 'Monitoring', 'SampleInterval'], name: 'Sample interval (seconds)',
-            type: 'number', defaultValue: 1, attrs: { min: 0.5, max: 5, step: 0.5 }, onChange: applySampleInterval },
+            type: 'number', defaultValue: 1, attrs: { min: 0.5, max: 5, step: 0.5 }, onChange: value => sampleInterval.apply(value) },
         // Not shown in the settings dialog. Nodes 2.0 re-renders badges when this changes.
         { id: REVISION_SETTING, name: 'KikoStats badge revision', type: 'hidden', defaultValue: 0 },
     ],
@@ -58,6 +49,8 @@ app.registerExtension({
         }
     },
     setup() {
+        // The chosen interval lives in the browser; give it to the server now and after a restart.
+        sampleInterval.start();
         app.extensionManager.registerSidebarTab({
             id: 'kikostats',
             icon: 'pi pi-chart-line',

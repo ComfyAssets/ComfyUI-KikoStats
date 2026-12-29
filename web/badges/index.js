@@ -49,12 +49,7 @@ export function executionIds(node, pathsFor = subgraphPaths) {
     if (!graph) return [];
     const root = graph.rootGraph ?? graph;
     if (graph === root) return [String(node.id)];
-    return (pathsFor(root).get(graph) ?? []).map(path => `${path}:${node.id}`);
-}
-
-/** The first of a node's execution ids, or null when it is in no graph. */
-export function executionId(node) {
-    return executionIds(node)[0] ?? null;
+    return (pathsFor(root, graph).get(graph) ?? []).map(path => `${path}:${node.id}`);
 }
 
 /** Find the node an execution id names, and the outermost node that contains it. */
@@ -104,12 +99,18 @@ const NO_BADGE = Object.freeze({ text: '', visible: false, height: 0, getWidth: 
 export function mountBadges({ store, app, settings, now, setTimer, interval }) {
     const settingsNow = typeof settings === 'function' ? settings : () => settings;
     let epoch = 0;
-    let paths = null;
+    let paths = null; // { root, map }: the subgraph paths of one root graph
     let disposed = false;
     let seenResults = store.get().nodeResults;
-    const pathsFor = root => paths ??= subgraphPaths(root);
+    // Switching workflow tabs or loading a workflow again makes new graph objects without a
+    // new run, so the paths are worked out again whenever they do not cover the graph asked for.
+    const pathsFor = (root, graph) => {
+        if (!paths || paths.root !== root || !paths.map.has(graph)) paths = { root, map: subgraphPaths(root) };
+        return paths.map;
+    };
 
     const requestBump = refreshScheduler({ now, setTimer, interval, bump() {
+        if (disposed) return; // a bump that was waiting when the badges were removed
         const current = settingsNow();
         // Each set is a POST to /api/settings, which is why it is rate-limited.
         Promise.resolve(current.set(REVISION_SETTING, ((Number(current.get(REVISION_SETTING)) || 0) + 1) % REVISION_LIMIT))
@@ -162,7 +163,14 @@ export function mountBadges({ store, app, settings, now, setTimer, interval }) {
         };
     }
 
-    return { thunkFor, refresh, dispose() { disposed = true; unsubscribe(); app.canvas?.setDirty?.(true, true); } };
+    function dispose() {
+        disposed = true;
+        paths = null;
+        unsubscribe();
+        app.canvas?.setDirty?.(true, true);
+    }
+
+    return { thunkFor, refresh, dispose };
 }
 
 function safeEmptyBadge() {

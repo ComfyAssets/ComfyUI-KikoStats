@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { executionId, executionIds, resolveNode } from '../../web/badges/index.js';
+import { executionIds, resolveNode } from '../../web/badges/index.js';
 
 // Fake graphs shaped like LiteGraph's: a graph has nodes and getNodeById; a subgraph node has .subgraph.
 function makeGraph(root = null) {
@@ -29,44 +29,38 @@ function fixture() {
     return { root, outer, inner, app: { rootGraph: root, graph: root }, ...nodes };
 }
 
-test('executionId: a root node is its own id as a string', () => {
+test('executionIds: a root node is its own id as a string', () => {
     const { root2 } = fixture();
 
-    assert.equal(executionId(root2), '2');
+    assert.deepEqual(executionIds(root2), ['2']);
 });
 
-test('executionId: a node one subgraph down is prefixed with the subgraph node id', () => {
-    const { outer2 } = fixture();
+test('executionIds: a node one subgraph down is prefixed with the subgraph node id, once per use', () => {
+    const { outer2, outer3 } = fixture();
 
-    assert.equal(executionId(outer2), '4:2');
+    assert.deepEqual(executionIds(outer2), ['4:2', '7:2']);
+    assert.deepEqual(executionIds(outer3), ['4:3', '7:3']);
 });
 
-test('executionId: a node two subgraphs down carries the whole path', () => {
+test('executionIds: a node two subgraphs down carries the whole path', () => {
     const { deep2 } = fixture();
 
-    assert.equal(executionId(deep2), '4:5:2');
-});
-
-test('executionIds: a subgraph used twice gives one id per use', () => {
-    const { outer3, deep2 } = fixture();
-
-    assert.deepEqual(executionIds(outer3), ['4:3', '7:3']);
     assert.deepEqual(executionIds(deep2), ['4:5:2', '7:5:2']);
 });
 
-test('executionId: inner node 2 under subgraph 4 does not match root node 2', () => {
+test('executionIds: inner node 2 under subgraph 4 does not match root node 2', () => {
     const { root2, outer2 } = fixture();
 
-    assert.notEqual(executionId(outer2), executionId(root2));
     assert.equal(executionIds(outer2).includes('2'), false);
+    assert.equal(executionIds(root2).some(id => executionIds(outer2).includes(id)), false);
 });
 
-test('executionId: a node that is in no graph has no id', () => {
-    assert.equal(executionId({ id: 9, graph: null }), null);
+test('executionIds: a node that is in no graph has no id', () => {
+    assert.deepEqual(executionIds({ id: 9, graph: null }), []);
     assert.deepEqual(executionIds({ id: 9 }), []);
     const { root } = fixture();
     const orphanGraph = makeGraph(root); // a subgraph no node uses any more
-    assert.equal(executionId(addNode(orphanGraph, 3)), null);
+    assert.deepEqual(executionIds(addNode(orphanGraph, 3)), []);
 });
 
 test('executionIds: a subgraph that contains itself does not loop forever', () => {

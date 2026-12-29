@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { followServer } from '../../web/live.js';
+import { followServer, keepSampleInterval, parseSeconds } from '../../web/live.js';
 import { createStore } from '../../web/store.js';
 
 function fakeApi(responses) {
@@ -112,4 +112,97 @@ test('followServer: dispose stops following', async () => {
     api.emit('kikostats.sample', { t: 2, gpus: [] });
 
     assert.equal(store.get().samples.length, 1);
+});
+
+test('parseSeconds: a finite number or a non-empty numeric string, nothing else', () => {
+    assert.equal(parseSeconds(2), 2);
+    assert.equal(parseSeconds(0.5), 0.5);
+    assert.equal(parseSeconds('2.5'), 2.5);
+    assert.equal(parseSeconds(' 3 '), 3);
+    for (const junk of [null, undefined, '', '   ', false, true, 'abc', '2s', NaN, Infinity, -Infinity, [], [2], {}]) {
+        assert.equal(parseSeconds(junk), null, `rejects ${JSON.stringify(junk)}`);
+    }
+});
+
+const posted = api => api.requests.map(([path, options]) => [path, options.method, options.body]);
+
+test('keepSampleInterval: a cleared number field posts nothing', async () => {
+    const api = fakeApi([]);
+    const interval = keepSampleInterval(api, () => 1);
+
+    for (const junk of [null, '', false]) interval.apply(junk);
+    await settle();
+
+    assert.deepEqual(api.requests, []);
+});
+
+test('keepSampleInterval: a changed value is posted, also back to the default', async () => {
+    const api = fakeApi([ok({ seconds: 2 }), ok({ seconds: 1 })]);
+    const interval = keepSampleInterval(api, () => 1);
+
+    interval.apply(2);
+    interval.apply('1');
+    await settle();
+
+    assert.deepEqual(posted(api), [['/kikostats/interval', 'POST', '{"seconds":2}'], ['/kikostats/interval', 'POST', '{"seconds":1}']]);
+});
+
+test('keepSampleInterval: a non-default interval is applied once at startup', async () => {
+    const api = fakeApi([ok({ seconds: 2.5 })]);
+
+    keepSampleInterval(api, () => 2.5).start();
+    await settle();
+
+    assert.deepEqual(posted(api), [['/kikostats/interval', 'POST', '{"seconds":2.5}']]);
+});
+
+test('keepSampleInterval: the default interval is not posted at startup', async () => {
+    const api = fakeApi([]);
+
+    keepSampleInterval(api, () => 1).start();
+    keepSampleInterval(api, () => undefined).start();
+    await settle();
+
+    assert.deepEqual(api.requests, []);
+});
+
+test('keepSampleInterval: the chosen interval is applied again when the server comes back', async () => {
+    const api = fakeApi([ok({ seconds: 3 }), ok({ seconds: 3 })]);
+    let chosen = 1;
+    keepSampleInterval(api, () => chosen).start();
+    await settle();
+    assert.deepEqual(api.requests, []);
+
+    chosen = 3;
+    api.emit('reconnected');
+    api.emit('reconnected');
+    await settle();
+
+    assert.deepEqual(posted(api), [['/kikostats/interval', 'POST', '{"seconds":3}'], ['/kikostats/interval', 'POST', '{"seconds":3}']]);
+});
+
+test('keepSampleInterval: a refused or failed request is reported', async () => {
+    const errors = [];
+    const api = fakeApi([{ ok: false, status: 400, json: async () => ({}) }, new Error('offline')]);
+    const interval = keepSampleInterval(api, () => 1, { onError: error => errors.push(error.message) });
+
+    interval.apply(2);
+    interval.apply(3);
+    await settle();
+
+    assert.equal(errors.length, 2);
+});
+
+test('keepSampleInterval: dispose stops reapplying', async () => {
+    const api = fakeApi([]);
+    const interval = keepSampleInterval(api, () => 3);
+    interval.start();
+    await settle();
+    api.requests.length = 0;
+
+    interval.dispose();
+    api.emit('reconnected');
+    await settle();
+
+    assert.deepEqual(api.requests, []);
 });

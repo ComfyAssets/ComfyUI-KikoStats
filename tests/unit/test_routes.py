@@ -148,6 +148,7 @@ def test_interval_route_sets_clamped_interval():
         "{}",
         '{"seconds": true}',
         "[1]",
+        '{"seconds": ' + "9" * 400 + "}",
         "not json",
         "",
     ],

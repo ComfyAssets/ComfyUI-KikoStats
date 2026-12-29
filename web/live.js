@@ -28,3 +28,44 @@ export function followServer(store, api, { onError = error => console.error('[Ki
     loadState();
     return () => controller.abort();
 }
+
+/** Seconds from a setting value: a finite number or a non-empty numeric string, otherwise null. */
+export function parseSeconds(value) {
+    if (typeof value === 'string' && value.trim() !== '') value = Number(value);
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Keeps the server's sample interval at the user's setting. `read` returns the setting now.
+ * `apply(value)` sends a changed value. `start()` sends a non-default value once and again
+ * whenever the server comes back, because a restarted ComfyUI samples at the default.
+ */
+export function keepSampleInterval(api, read, { defaultSeconds = 1, onError = error => console.error('[KikoStats]', error) } = {}) {
+    const controller = new AbortController();
+
+    async function apply(value) {
+        const seconds = parseSeconds(value);
+        if (seconds === null) return;
+        try {
+            const response = await api.fetchApi('/kikostats/interval', { method: 'POST',
+                headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds }) });
+            if (!response.ok) throw new Error(`KikoStats could not set the sample interval (status ${response.status})`);
+        } catch (error) {
+            onError(error);
+        }
+    }
+
+    function restore() {
+        const seconds = parseSeconds(read());
+        if (seconds !== null && seconds !== defaultSeconds) apply(seconds);
+    }
+
+    return {
+        apply,
+        start() {
+            api.addEventListener('reconnected', restore, { signal: controller.signal });
+            restore();
+        },
+        dispose: () => controller.abort(),
+    };
+}

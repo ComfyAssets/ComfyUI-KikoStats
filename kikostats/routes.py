@@ -22,13 +22,13 @@ def build_state(sampler: Any, tracker: Any, per_node: bool) -> dict:
 def parse_interval(body: Any) -> Optional[float]:
     """The `seconds` of an interval request, or None when it is not a finite number."""
     seconds = body.get("seconds") if isinstance(body, dict) else None
-    if (
-        isinstance(seconds, bool)
-        or not isinstance(seconds, (int, float))
-        or not math.isfinite(seconds)
-    ):
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
         return None
-    return float(seconds)
+    try:
+        seconds = float(seconds)
+    except OverflowError:  # an integer too large to be a float
+        return None
+    return seconds if math.isfinite(seconds) else None
 
 
 def register_routes(routes: Any, sampler: Any, tracker: Any, per_node: bool) -> None:

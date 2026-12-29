@@ -75,12 +75,5 @@ export function createStore({ maxSamples = 120, maxRuns = 10, onError = error =>
         select(promptId) {
             update({ selectedRun: state.runs.some(run => run.prompt_id === promptId) ? promptId : null });
         },
-
-        /** The finished run before this one, to compare against. */
-        previousOf(promptId) {
-            const index = state.runs.findIndex(run => run.prompt_id === promptId);
-            if (index === -1) return state.activeRun?.prompt_id === promptId ? state.runs[0] ?? null : null;
-            return state.runs[index + 1] ?? null;
-        },
     };
 }

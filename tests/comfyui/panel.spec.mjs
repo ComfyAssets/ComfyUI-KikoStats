@@ -41,6 +41,39 @@ test('running a workflow fills the run table, slowest first', async ({ page }) =
     await expect(rows.locator('.ks-node')).toHaveText([...again.nodes].sort((a, b) => b.ms - a.ms).map(node => node.title));
 });
 
+test('clicking a run-table row selects and centres that node', async ({ page }) => {
+    await loadWorkflow(page, 'cpu_tiny.json');
+    const panel = await openPanel(page);
+    await queueRun(page);
+    await expect(panel.locator('.ks-table tbody tr')).toHaveCount(3);
+    // Where node 2 is on screen, measured from the middle of the canvas, and whether it is selected.
+    const nodeTwo = () => page.evaluate(() => {
+        const app = window.comfyAPI.app.app;
+        const node = app.graph.getNodeById(2);
+        const { scale, offset } = app.canvas.ds;
+        const box = app.canvas.canvas.getBoundingClientRect();
+        const centre = [0, 1].map(axis => (node.pos[axis] + node.size[axis] / 2 + offset[axis]) * scale);
+        return { selected: Boolean(app.canvas.selected_nodes?.[node.id] ?? node.selected),
+            offCentre: Math.round(Math.hypot(centre[0] - box.width / 2, centre[1] - box.height / 2)) };
+    });
+    await page.evaluate(() => {
+        const app = window.comfyAPI.app.app;
+        app.canvas.deselectAll();
+        app.canvas.ds.offset = [-4000, -3000];
+        app.canvas.setDirty(true, true);
+    });
+    const before = await nodeTwo();
+    expect(before.selected).toBe(false);
+    expect(before.offCentre).toBeGreaterThan(1000);
+
+    await panel.locator('.ks-node', { hasText: 'Scale down' }).click();
+
+    await expect.poll(nodeTwo).toEqual({ selected: true, offCentre: expect.any(Number) });
+    expect((await nodeTwo()).offCentre, 'pixels between the node and the middle of the canvas').toBeLessThanOrEqual(2);
+    const others = await page.evaluate(() => Object.keys(window.comfyAPI.app.app.canvas.selected_nodes ?? {}));
+    expect(others).toEqual(['2']);
+});
+
 test('reload after a run restores table and badges from /kikostats/state', async ({ page }, testInfo) => {
     await loadWorkflow(page, 'cpu_tiny.json');
     const run = await queueRun(page);

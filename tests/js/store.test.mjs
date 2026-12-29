@@ -176,17 +176,6 @@ test('store: the same run added twice is kept once', () => {
     assert.equal(store.get().runs.length, 1);
 });
 
-test('store: previousOf returns the run before', () => {
-    const store = createStore();
-    ['a', 'b', 'c'].forEach(id => store.addRun(run(id)));
-    store.runStarted('d', 9);
-
-    assert.equal(store.previousOf('c').prompt_id, 'b');
-    assert.equal(store.previousOf('a'), null);
-    assert.equal(store.previousOf('d').prompt_id, 'c');
-    assert.equal(store.previousOf('unknown'), null);
-});
-
 test('store: select picks a stored run, and null or an unknown id follows the newest', () => {
     const store = createStore();
     ['a', 'b'].forEach(id => store.addRun(run(id)));

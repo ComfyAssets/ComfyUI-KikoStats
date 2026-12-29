@@ -13,7 +13,6 @@
 // `node comfyui-host.mjs --prepare` only makes the clone and prints its path.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

@@ -187,3 +187,55 @@ test('badge thunk: a result left by another workflow does not land on a differen
     assert.equal(badges.thunkFor(otherKind)().text, '');
     assert.equal(badges.thunkFor(renamedByFrontend)().text, '12.4s');
 });
+
+test('badge thunk: a subgraph rebuilt without a new run still shows its inner badges', () => {
+    // Switching workflow tabs or loading the workflow again makes new graph objects with the same ids.
+    const { root, store, badges } = harness();
+    const build = () => {
+        const subgraph = { nodes: [], rootGraph: root, getNodeById: () => null };
+        const inner = { id: 2, type: 'KSampler', graph: subgraph, badges: [] };
+        subgraph.nodes.push(inner);
+        root.nodes.splice(0, root.nodes.length, { id: 4, graph: root, subgraph, badges: [] });
+        return inner;
+    };
+    const first = build();
+    store.runStarted('p', 1);
+    store.addNode(record('4:2', 3100));
+    assert.equal(badges.thunkFor(first)().text, '3.10s');
+
+    const rebuilt = build();
+
+    assert.equal(badges.thunkFor(rebuilt)().text, '3.10s');
+});
+
+test('badge thunk: a different root graph is looked up afresh', () => {
+    const { root, store, badges } = harness();
+    const subgraphOf = owner => {
+        const subgraph = { nodes: [], rootGraph: owner, getNodeById: () => null };
+        const inner = { id: 2, type: 'KSampler', graph: subgraph, badges: [] };
+        subgraph.nodes.push(inner);
+        owner.nodes.push({ id: 4, graph: owner, subgraph, badges: [] });
+        return inner;
+    };
+    const first = subgraphOf(root);
+    store.runStarted('p', 1);
+    store.addNode(record('4:2', 3100));
+    assert.equal(badges.thunkFor(first)().text, '3.10s');
+    const otherRoot = { nodes: [] };
+    otherRoot.rootGraph = otherRoot;
+
+    assert.equal(badges.thunkFor(subgraphOf(otherRoot))().text, '3.10s');
+});
+
+test('mountBadges: a revision bump that was waiting does not happen after dispose', () => {
+    const { store, badges, settings, timers } = harness({ vue: true });
+    store.runStarted('p', 1);
+    store.runStarted('q', 2); // within the interval: this bump waits for its timer
+    assert.equal(settings.sets.length, 1);
+    assert.equal(timers.length, 1);
+
+    badges.dispose();
+    timers[0]();
+
+    assert.equal(settings.sets.length, 1);
+});
