@@ -22,7 +22,9 @@ def make_pynvml(devices, **overrides):
         nvmlDeviceGetHandleByIndex=handle,
         nvmlDeviceGetName=lambda h: h["name"],
         nvmlDeviceGetUtilizationRates=lambda h: SimpleNamespace(gpu=h["util"]),
-        nvmlDeviceGetMemoryInfo=lambda h: SimpleNamespace(used=h["used"], total=h["total"]),
+        nvmlDeviceGetMemoryInfo=lambda h: SimpleNamespace(
+            used=h["used"], total=h["total"]
+        ),
         nvmlDeviceGetTemperature=lambda h, sensor: h["temp"],
         nvmlDeviceGetPowerUsage=lambda h: h["power_mw"],
     )
@@ -87,9 +89,28 @@ def make_comfy_modules():
     progress = SimpleNamespace(progress_registries={})
 
     def reset_progress_state(prompt_id, dynprompt, client_id=None):
-        progress.progress_registries[prompt_id] = FakeRegistry(prompt_id, dynprompt, client_id)
+        progress.progress_registries[prompt_id] = FakeRegistry(
+            prompt_id, dynprompt, client_id
+        )
 
     progress.reset_progress_state = reset_progress_state
     execution = SimpleNamespace(reset_progress_state=reset_progress_state)
     package = SimpleNamespace(progress=progress)
-    return {"execution": execution, "comfy_execution": package, "comfy_execution.progress": progress}
+    return {
+        "execution": execution,
+        "comfy_execution": package,
+        "comfy_execution.progress": progress,
+    }
+
+
+class FakePromptServer:
+    """The part of ComfyUI's PromptServer that KikoStats uses."""
+
+    def __init__(self):
+        from aiohttp import web
+
+        self.routes = web.RouteTableDef()
+        self.sent = []
+
+    def send_sync(self, event, data, sid=None):
+        self.sent.append((event, data, sid))

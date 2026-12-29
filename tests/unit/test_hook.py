@@ -51,8 +51,11 @@ def events():
 
 
 def make_handler(tracker, events, vram=None, prompt_id="p"):
-    handler = KikoStatsProgressHandler(tracker, lambda event, payload: events.append((event, payload)),
-                                       vram or FakeVram())
+    handler = KikoStatsProgressHandler(
+        tracker,
+        lambda event, payload: events.append((event, payload)),
+        vram or FakeVram(),
+    )
     handler.set_registry(FakeRegistry(prompt_id, FakeDynPrompt(NODES, DISPLAY)))
     tracker.run_start(prompt_id)
     return handler
@@ -72,9 +75,20 @@ def test_executed_node_emits_node_event_with_metadata(tracker, events, clock):
     clock.now = 1.5
     handler.finish_handler("2", {}, "p")
 
-    assert events == [("kikostats.node", {"prompt_id": "p", "node_id": "2", "display_node_id": "2",
-                                          "class_type": "KSampler", "title": "My Sampler",
-                                          "ms": 1500, "vram_peak": 9_800})]
+    assert events == [
+        (
+            "kikostats.node",
+            {
+                "prompt_id": "p",
+                "node_id": "2",
+                "display_node_id": "2",
+                "class_type": "KSampler",
+                "title": "My Sampler",
+                "ms": 1500,
+                "vram_peak": 9_800,
+            },
+        )
+    ]
     assert vram.resets == 1
 
 
@@ -90,7 +104,9 @@ def test_title_falls_back_to_class_type(tracker, events):
 def test_cached_node_emits_nothing(tracker, events):
     handler = make_handler(tracker, events)
 
-    handler.finish_handler("3", {}, "p")  # ComfyUI finishes a cached output node without starting it
+    handler.finish_handler(
+        "3", {}, "p"
+    )  # ComfyUI finishes a cached output node without starting it
 
     assert events == []
 
@@ -130,8 +146,18 @@ def test_reset_after_error_mid_node_still_closes_the_run(tracker, events):
 
     handler.reset()
 
-    assert events == [("kikostats.run", {"prompt_id": "p", "started": 1700000000.0, "ms": 0,
-                                         "vram_peak": None, "nodes": []})]
+    assert events == [
+        (
+            "kikostats.run",
+            {
+                "prompt_id": "p",
+                "started": 1700000000.0,
+                "ms": 0,
+                "vram_peak": None,
+                "nodes": [],
+            },
+        )
+    ]
 
 
 def test_expansion_child_is_skipped_and_does_not_reset_vram(tracker, events, clock):
@@ -172,9 +198,12 @@ def test_handler_swallows_tracker_errors(events, caplog):
         def __getattr__(self, name):
             def boom(*args, **kwargs):
                 raise RuntimeError("tracker is broken")
+
             return boom
 
-    handler = KikoStatsProgressHandler(BrokenTracker(), lambda event, payload: events.append(event), FakeVram())
+    handler = KikoStatsProgressHandler(
+        BrokenTracker(), lambda event, payload: events.append(event), FakeVram()
+    )
     handler.set_registry(FakeRegistry("p", FakeDynPrompt(NODES, DISPLAY)))
 
     with caplog.at_level(logging.WARNING, logger="kikostats"):
@@ -214,7 +243,9 @@ def test_unknown_node_is_swallowed(tracker, events):
 
 
 def test_reset_without_a_registry_does_nothing(tracker, events):
-    handler = KikoStatsProgressHandler(tracker, lambda event, payload: events.append(event), FakeVram())
+    handler = KikoStatsProgressHandler(
+        tracker, lambda event, payload: events.append(event), FakeVram()
+    )
 
     handler.reset()
 
@@ -231,12 +262,17 @@ def test_install_registers_handler_on_every_new_registry(modules, tracker, event
     comfy["execution"].reset_progress_state("p2", FakeDynPrompt(NODES))
 
     registries = comfy["comfy_execution.progress"].progress_registries
-    first, second = registries["p1"].handlers["kikostats"], registries["p2"].handlers["kikostats"]
+    first, second = (
+        registries["p1"].handlers["kikostats"],
+        registries["p2"].handlers["kikostats"],
+    )
     assert registries["p1"].client_id == "client"
     assert first is not second
     assert first.registry is registries["p1"]
-    assert events == [("kikostats.run_start", {"prompt_id": "p1", "started": 1700000000.0}),
-                      ("kikostats.run_start", {"prompt_id": "p2", "started": 1700000000.0})]
+    assert events == [
+        ("kikostats.run_start", {"prompt_id": "p1", "started": 1700000000.0}),
+        ("kikostats.run_start", {"prompt_id": "p2", "started": 1700000000.0}),
+    ]
 
 
 def test_installed_handler_records_a_run_end_to_end(modules, tracker, events, clock):
@@ -244,7 +280,11 @@ def test_installed_handler_records_a_run_end_to_end(modules, tracker, events, cl
     modules(**comfy, torch=None)
     install(tracker, lambda event, payload: events.append(event))
     comfy["execution"].reset_progress_state("p1", FakeDynPrompt(NODES))
-    handler = comfy["comfy_execution.progress"].progress_registries["p1"].handlers["kikostats"]
+    handler = (
+        comfy["comfy_execution.progress"]
+        .progress_registries["p1"]
+        .handlers["kikostats"]
+    )
 
     handler.start_handler("2", {}, "p1")
     clock.now = 1

@@ -35,7 +35,11 @@ def _guarded(method: Callable) -> Callable:
         try:
             method(*args, **kwargs)
         except Exception as error:
-            warn_once(f"hook:{type(error).__name__}:{error}", "KikoStats per-node tracking error: %r", error)
+            warn_once(
+                f"hook:{type(error).__name__}:{error}",
+                "KikoStats per-node tracking error: %r",
+                error,
+            )
 
     return wrapper
 
@@ -51,16 +55,27 @@ class CudaPeak:
             for index in range(cuda.device_count()):
                 cuda.reset_peak_memory_stats(index)
         except Exception as error:
-            warn_once(f"vram:reset:{type(error).__name__}", "KikoStats could not reset peak VRAM: %s", error)
+            warn_once(
+                f"vram:reset:{type(error).__name__}",
+                "KikoStats could not reset peak VRAM: %s",
+                error,
+            )
 
     def peak(self) -> Optional[int]:
         cuda = self._cuda()
         if cuda is None:
             return None
         try:
-            peaks = [int(cuda.max_memory_allocated(index)) for index in range(cuda.device_count())]
+            peaks = [
+                int(cuda.max_memory_allocated(index))
+                for index in range(cuda.device_count())
+            ]
         except Exception as error:
-            warn_once(f"vram:peak:{type(error).__name__}", "KikoStats could not read peak VRAM: %s", error)
+            warn_once(
+                f"vram:peak:{type(error).__name__}",
+                "KikoStats could not read peak VRAM: %s",
+                error,
+            )
             return None
         return max(peaks) if peaks else None
 
@@ -99,7 +114,11 @@ class KikoStatsProgressHandler(ProgressHandler):
         title = (node.get("_meta") or {}).get("title") or class_type
         self._vram.reset()
         self._tracker.node_start(
-            prompt_id, node_id, display_node_id=node_id, class_type=class_type, title=title
+            prompt_id,
+            node_id,
+            display_node_id=node_id,
+            class_type=class_type,
+            title=title,
         )
 
     @_guarded
@@ -115,8 +134,15 @@ class KikoStatsProgressHandler(ProgressHandler):
         if record is not None:
             self._emit("kikostats.node", record)
 
-    def update_handler(self, node_id: str, value: float, max_value: float, state: Any,
-                       prompt_id: str, image: Any = None) -> None:
+    def update_handler(
+        self,
+        node_id: str,
+        value: float,
+        max_value: float,
+        state: Any,
+        prompt_id: str,
+        image: Any = None,
+    ) -> None:
         """Step progress within a node is not recorded."""
 
     @_guarded

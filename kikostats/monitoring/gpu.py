@@ -41,7 +41,11 @@ def nvml_available() -> bool:
 
 def cuda_available() -> bool:
     torch = optional_module("torch")
-    return bool(_attempt("cuda", lambda: torch.cuda.is_available())) if torch is not None else False
+    return (
+        bool(_attempt("cuda", lambda: torch.cuda.is_available()))
+        if torch is not None
+        else False
+    )
 
 
 def _attempt(what: str, call: Callable[[], Any]) -> Any:
@@ -49,7 +53,12 @@ def _attempt(what: str, call: Callable[[], Any]) -> Any:
     try:
         return call()
     except Exception as error:
-        warn_once(f"gpu:{what}:{type(error).__name__}", "KikoStats could not read %s: %s", what, error)
+        warn_once(
+            f"gpu:{what}:{type(error).__name__}",
+            "KikoStats could not read %s: %s",
+            what,
+            error,
+        )
         return None
 
 
@@ -58,7 +67,11 @@ def _ensure_nvml(pynvml: Any) -> bool:
         try:
             pynvml.nvmlInit()
         except Exception as error:
-            warn_once(f"gpu:init:{type(error).__name__}", "KikoStats could not start NVML: %s", error)
+            warn_once(
+                f"gpu:init:{type(error).__name__}",
+                "KikoStats could not start NVML: %s",
+                error,
+            )
             return False
         _state["ready"] = True
     return True
@@ -83,11 +96,16 @@ def _read_nvml_device(pynvml: Any, index: int) -> dict:
     if index not in _state["names"]:
         name = _attempt("GPU name", lambda: pynvml.nvmlDeviceGetName(handle))
         if name is not None:
-            _state["names"][index] = name.decode(errors="replace") if isinstance(name, bytes) else str(name)
-    util = _attempt("GPU utilisation", lambda: pynvml.nvmlDeviceGetUtilizationRates(handle).gpu)
+            _state["names"][index] = (
+                name.decode(errors="replace") if isinstance(name, bytes) else str(name)
+            )
+    util = _attempt(
+        "GPU utilisation", lambda: pynvml.nvmlDeviceGetUtilizationRates(handle).gpu
+    )
     memory = _attempt("GPU memory", lambda: pynvml.nvmlDeviceGetMemoryInfo(handle))
     temp = _attempt(
-        "GPU temperature", lambda: pynvml.nvmlDeviceGetTemperature(handle, pynvml.NVML_TEMPERATURE_GPU)
+        "GPU temperature",
+        lambda: pynvml.nvmlDeviceGetTemperature(handle, pynvml.NVML_TEMPERATURE_GPU),
     )
     milliwatts = _attempt("GPU power", lambda: pynvml.nvmlDeviceGetPowerUsage(handle))
     return {
@@ -118,7 +136,9 @@ def _read_torch_devices(cuda: Any) -> list:
         free, total = cuda.mem_get_info(index)
         if index not in _state["names"]:
             _state["names"][index] = str(cuda.get_device_name(index))
-        gpus.append({**_blank(index), "vram_used": int(total - free), "vram_total": int(total)})
+        gpus.append(
+            {**_blank(index), "vram_used": int(total - free), "vram_total": int(total)}
+        )
     return gpus
 
 

@@ -8,4 +8,8 @@ __all__ = ["capabilities", "read_gpus", "read_system"]
 
 def capabilities() -> dict:
     """Which sources of readings exist on this machine."""
-    return {"nvml": nvml_available(), "psutil": psutil_available(), "cuda": cuda_available()}
+    return {
+        "nvml": nvml_available(),
+        "psutil": psutil_available(),
+        "cuda": cuda_available(),
+    }

@@ -22,8 +22,13 @@ def tracker(clock):
 
 
 def start(tracker, prompt_id, node_id, title=None, class_type="KSampler", display=None):
-    tracker.node_start(prompt_id, node_id, display_node_id=display or node_id,
-                       class_type=class_type, title=title or class_type)
+    tracker.node_start(
+        prompt_id,
+        node_id,
+        display_node_id=display or node_id,
+        class_type=class_type,
+        title=title or class_type,
+    )
 
 
 def test_run_start_returns_the_wall_clock_start(tracker):
@@ -32,13 +37,22 @@ def test_run_start_returns_the_wall_clock_start(tracker):
 
 def test_node_record_has_elapsed_ms_and_metadata(tracker, clock):
     tracker.run_start("a")
-    tracker.node_start("a", "4:2", display_node_id="4:2", class_type="KSampler", title="My Sampler")
+    tracker.node_start(
+        "a", "4:2", display_node_id="4:2", class_type="KSampler", title="My Sampler"
+    )
     clock.now = 1.2345
 
     record = tracker.node_finish("a", "4:2", 9_800)
 
-    assert record == {"prompt_id": "a", "node_id": "4:2", "display_node_id": "4:2",
-                      "class_type": "KSampler", "title": "My Sampler", "ms": 1234, "vram_peak": 9_800}
+    assert record == {
+        "prompt_id": "a",
+        "node_id": "4:2",
+        "display_node_id": "4:2",
+        "class_type": "KSampler",
+        "title": "My Sampler",
+        "ms": 1234,
+        "vram_peak": 9_800,
+    }
 
 
 def test_pending_pauses_the_clock(tracker, clock):
@@ -76,7 +90,13 @@ def test_finish_without_start_is_ignored(tracker):
 def test_run_record_has_no_cached_count(tracker):
     tracker.run_start("a")
 
-    assert set(tracker.run_end("a")) == {"prompt_id", "started", "ms", "vram_peak", "nodes"}
+    assert set(tracker.run_end("a")) == {
+        "prompt_id",
+        "started",
+        "ms",
+        "vram_peak",
+        "nodes",
+    }
 
 
 def test_run_record_totals(tracker, clock):
@@ -95,8 +115,13 @@ def test_run_record_totals(tracker, clock):
 
     run = tracker.run_end("a")
 
-    assert run == {"prompt_id": "a", "started": 1700000000.0, "ms": 5500, "vram_peak": 900,
-                   "nodes": [first, second, third]}
+    assert run == {
+        "prompt_id": "a",
+        "started": 1700000000.0,
+        "ms": 5500,
+        "vram_peak": 900,
+        "nodes": [first, second, third],
+    }
 
 
 def test_run_vram_peak_is_none_when_no_node_reported_one(tracker):
@@ -121,8 +146,16 @@ def test_two_prompts_do_not_mix(tracker, clock):
     clock.now = 6
     run_b = tracker.run_end("b")
 
-    assert (record_a["ms"], record_a["title"], record_a["prompt_id"]) == (3000, "in a", "a")
-    assert (record_b["ms"], record_b["title"], record_b["prompt_id"]) == (3000, "in b", "b")
+    assert (record_a["ms"], record_a["title"], record_a["prompt_id"]) == (
+        3000,
+        "in a",
+        "a",
+    )
+    assert (record_b["ms"], record_b["title"], record_b["prompt_id"]) == (
+        3000,
+        "in b",
+        "b",
+    )
     assert (run_a["ms"], run_a["nodes"], run_a["vram_peak"]) == (4000, [record_a], 10)
     assert (run_b["ms"], run_b["nodes"], run_b["vram_peak"]) == (5000, [record_b], 20)
 
@@ -183,7 +216,9 @@ def test_history_keeps_last_ten_newest_first(tracker):
         tracker.run_start(f"p{number}")
         tracker.run_end(f"p{number}")
 
-    assert [run["prompt_id"] for run in tracker.runs()] == [f"p{n}" for n in range(11, 1, -1)]
+    assert [run["prompt_id"] for run in tracker.runs()] == [
+        f"p{n}" for n in range(11, 1, -1)
+    ]
 
 
 def test_history_size_is_configurable(clock):

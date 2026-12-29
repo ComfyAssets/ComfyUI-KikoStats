@@ -1,0 +1,79 @@
+import asyncio
+
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+from fakes import make_pynvml, make_torch
+
+from kikostats.execution.tracker import RunTracker
+from kikostats.monitoring import sampler as sampler_module
+from kikostats.monitoring.sampler import Sampler
+from kikostats.routes import build_state, register_routes
+
+
+def filled(monkeypatch):
+    monkeypatch.setattr(sampler_module, "read_gpus", lambda: [])
+    monkeypatch.setattr(
+        sampler_module,
+        "read_system",
+        lambda: {"cpu": 1.0, "ram_used": 2, "ram_total": 3},
+    )
+    ticks = iter((10.0, 11.0, 12.0))
+    sampler = Sampler(lambda sample: None, clock=lambda: next(ticks))
+    sampler.sample_once()
+    sampler.sample_once()
+    tracker = RunTracker(wall=lambda: 1700000000.0)
+    for prompt_id in ("old", "new"):
+        tracker.run_start(prompt_id)
+        tracker.node_start(
+            prompt_id, "1", display_node_id="1", class_type="KSampler", title="KSampler"
+        )
+        tracker.node_finish(prompt_id, "1", None)
+        tracker.run_end(prompt_id)
+    return sampler, tracker
+
+
+def test_build_state_shape(modules, monkeypatch):
+    modules(pynvml=make_pynvml([]), psutil=object(), torch=make_torch(available=False))
+    sampler, tracker = filled(monkeypatch)
+
+    state = build_state(sampler, tracker, per_node=True)
+
+    assert set(state) == {"capabilities", "samples", "runs"}
+    assert state["capabilities"] == {
+        "nvml": True,
+        "psutil": True,
+        "cuda": False,
+        "per_node": True,
+    }
+    assert [sample["t"] for sample in state["samples"]] == [10.0, 11.0]  # oldest first
+    assert [run["prompt_id"] for run in state["runs"]] == ["new", "old"]  # newest first
+    assert set(state["runs"][0]) == {"prompt_id", "started", "ms", "vram_peak", "nodes"}
+
+
+def test_build_state_reports_per_node_unavailable(modules, monkeypatch):
+    modules(pynvml=None, psutil=None, torch=None)
+    sampler, tracker = filled(monkeypatch)
+
+    assert (
+        build_state(sampler, tracker, per_node=False)["capabilities"]["per_node"]
+        is False
+    )
+
+
+def test_state_route_returns_json(modules, monkeypatch):
+    modules(pynvml=None, psutil=None, torch=None)
+    sampler, tracker = filled(monkeypatch)
+    routes = web.RouteTableDef()
+    register_routes(routes, sampler, tracker, per_node=True)
+
+    async def fetch():
+        app = web.Application()
+        app.add_routes(routes)
+        async with TestClient(TestServer(app)) as client:
+            response = await client.get("/kikostats/state")
+            return response.status, response.content_type, await response.json()
+
+    status, content_type, body = asyncio.run(fetch())
+
+    assert (status, content_type) == (200, "application/json")
+    assert body == build_state(sampler, tracker, per_node=True)

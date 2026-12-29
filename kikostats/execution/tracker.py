@@ -34,19 +34,34 @@ class RunTracker:
         """Begin tracking a prompt. Returns its wall-clock start time."""
         started = self._wall()
         with self._lock:
-            self._active[prompt_id] = {"started": started, "began": self._clock(), "nodes": {}, "finished": []}
+            self._active[prompt_id] = {
+                "started": started,
+                "began": self._clock(),
+                "nodes": {},
+                "finished": [],
+            }
         return started
 
     def node_start(
-        self, prompt_id: str, node_id: str, *, display_node_id: str, class_type: str, title: str
+        self,
+        prompt_id: str,
+        node_id: str,
+        *,
+        display_node_id: str,
+        class_type: str,
+        title: str
     ) -> None:
         """A node started, or resumed after waiting for lazy inputs."""
         with self._lock:
             run = self._active.get(prompt_id)
             if run is None:
                 return
-            node = run["nodes"].setdefault(node_id, {"seconds": 0.0, "since": None, "vram_peak": None})
-            node.update(display_node_id=display_node_id, class_type=class_type, title=title)
+            node = run["nodes"].setdefault(
+                node_id, {"seconds": 0.0, "since": None, "vram_peak": None}
+            )
+            node.update(
+                display_node_id=display_node_id, class_type=class_type, title=title
+            )
             if node["since"] is None:
                 node["since"] = self._clock()
 
@@ -57,7 +72,9 @@ class RunTracker:
             if node is not None:
                 self._pause(node)
 
-    def node_finish(self, prompt_id: str, node_id: str, vram_peak: Optional[int]) -> Optional[dict]:
+    def node_finish(
+        self, prompt_id: str, node_id: str, vram_peak: Optional[int]
+    ) -> Optional[dict]:
         """A node finished. Returns its NodeRecord, or None for a node that never started."""
         with self._lock:
             run = self._active.get(prompt_id)
@@ -77,8 +94,13 @@ class RunTracker:
             run = self._active.pop(prompt_id, None)
             if run is None:
                 return None
-            nodes = [self._node_record(prompt_id, node_id, run["nodes"][node_id]) for node_id in run["finished"]]
-            peaks = [node["vram_peak"] for node in nodes if node["vram_peak"] is not None]
+            nodes = [
+                self._node_record(prompt_id, node_id, run["nodes"][node_id])
+                for node_id in run["finished"]
+            ]
+            peaks = [
+                node["vram_peak"] for node in nodes if node["vram_peak"] is not None
+            ]
             record = {
                 "prompt_id": prompt_id,
                 "started": run["started"],

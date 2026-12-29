@@ -1,17 +1,13 @@
-"""
-KikoStats package initialization and node registry
-Handles automatic discovery and registration of all ComfyAssets monitoring tools
-"""
+"""KikoStats: always-on hardware and per-node run statistics for ComfyUI."""
 
-from .tools.resource_monitor import ResourceMonitorNode
+from typing import Any
 
-# ComfyUI node registration mappings
-NODE_CLASS_MAPPINGS = {
-    "ResourceMonitor": ResourceMonitorNode,
-}
+from . import runtime
+from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
 
-NODE_DISPLAY_NAME_MAPPINGS = {
-    "ResourceMonitor": "Resource Monitor",
-}
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "setup"]
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+
+def setup(prompt_server: Any) -> None:
+    """Start KikoStats on a ComfyUI PromptServer. Safe to call twice."""
+    runtime.start(prompt_server)

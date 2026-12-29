@@ -18,12 +18,15 @@ def modules(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def fresh_kikostats_state():
-    """Readers and the once-only log filter keep state between calls."""
-    from kikostats import logs
+    """Readers, the once-only log filter and the running instance keep state between calls."""
+    from kikostats import logs, runtime
     from kikostats.monitoring import gpu
 
-    gpu.reset()
-    logs.reset()
+    def clear():
+        runtime.teardown()
+        gpu.reset()
+        logs.reset()
+
+    clear()
     yield
-    gpu.reset()
-    logs.reset()
+    clear()

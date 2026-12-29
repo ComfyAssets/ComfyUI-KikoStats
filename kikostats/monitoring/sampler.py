@@ -75,7 +75,11 @@ class Sampler:
         try:
             self._emit(sample)
         except Exception as error:
-            warn_once(f"sampler:emit:{type(error).__name__}", "KikoStats could not send a sample: %s", error)
+            warn_once(
+                f"sampler:emit:{type(error).__name__}",
+                "KikoStats could not send a sample: %s",
+                error,
+            )
         return sample
 
     def snapshot(self) -> list:
@@ -93,7 +97,12 @@ class Sampler:
         try:
             return reader()
         except Exception as error:
-            warn_once(f"sampler:{what}:{type(error).__name__}", "KikoStats could not read %s: %s", what, error)
+            warn_once(
+                f"sampler:{what}:{type(error).__name__}",
+                "KikoStats could not read %s: %s",
+                what,
+                error,
+            )
             return copy.copy(fallback)
 
     def _run(self, stopped: threading.Event) -> None:
@@ -101,7 +110,13 @@ class Sampler:
         while not stopped.is_set():
             try:
                 self.sample_once()
-            except Exception as error:  # sample_once guards its parts; this keeps the thread alive regardless
-                warn_once(f"sampler:loop:{type(error).__name__}", "KikoStats sampling failed: %s", error)
+            except (
+                Exception
+            ) as error:  # sample_once guards its parts; this keeps the thread alive regardless
+                warn_once(
+                    f"sampler:loop:{type(error).__name__}",
+                    "KikoStats sampling failed: %s",
+                    error,
+                )
             self._wake.wait(self.interval)
             self._wake.clear()

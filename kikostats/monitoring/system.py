@@ -28,5 +28,10 @@ def _attempt(what: str, call: Callable[[], Any]) -> Any:
     try:
         return call()
     except Exception as error:
-        warn_once(f"system:{what}:{type(error).__name__}", "KikoStats could not read %s: %s", what, error)
+        warn_once(
+            f"system:{what}:{type(error).__name__}",
+            "KikoStats could not read %s: %s",
+            what,
+            error,
+        )
         return None

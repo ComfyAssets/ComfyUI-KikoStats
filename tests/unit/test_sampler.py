@@ -6,8 +6,15 @@ import pytest
 from kikostats.monitoring import sampler as sampler_module
 from kikostats.monitoring.sampler import Sampler
 
-GPU = {"index": 0, "name": "RTX 4090", "util": 75.0, "vram_used": 10, "vram_total": 24,
-       "temp": 71.0, "power": 310.0}
+GPU = {
+    "index": 0,
+    "name": "RTX 4090",
+    "util": 75.0,
+    "vram_used": 10,
+    "vram_total": 24,
+    "temp": 71.0,
+    "power": 310.0,
+}
 SYSTEM = {"cpu": 12.5, "ram_used": 24_000, "ram_total": 64_000}
 
 
@@ -29,8 +36,13 @@ def test_sample_once_builds_wire_shape_and_emits(readers):
 
     sample = sampler.sample_once()
 
-    assert sample == {"t": 1700000000.5, "cpu": 12.5, "ram_used": 24_000, "ram_total": 64_000,
-                      "gpus": [GPU]}
+    assert sample == {
+        "t": 1700000000.5,
+        "cpu": 12.5,
+        "ram_used": 24_000,
+        "ram_total": 64_000,
+        "gpus": [GPU],
+    }
     assert emitted == [sample]
     assert sampler.snapshot() == [sample]
 
@@ -96,7 +108,11 @@ def test_system_reader_exception_gives_nulls(readers):
 
     sample = Sampler(lambda sample: None).sample_once()
 
-    assert (sample["cpu"], sample["ram_used"], sample["ram_total"]) == (None, None, None)
+    assert (sample["cpu"], sample["ram_used"], sample["ram_total"]) == (
+        None,
+        None,
+        None,
+    )
     assert sample["gpus"] == [GPU]
 
 
@@ -153,7 +169,9 @@ def test_set_interval_wakes_the_thread(readers):
         deadline = time.time() + 2
         while len(emitted) < 2 and time.time() < deadline:
             time.sleep(0.01)
-        assert len(emitted) >= 2, "a new interval applies without waiting out the old one"
+        assert (
+            len(emitted) >= 2
+        ), "a new interval applies without waiting out the old one"
     finally:
         sampler.stop()
 

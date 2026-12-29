@@ -7,8 +7,22 @@ from kikostats.monitoring.gpu import read_gpus
 
 GIB = 1024**3
 TWO_DEVICES = [
-    {"name": "RTX 4090", "util": 75, "used": 18 * GIB, "total": 24 * GIB, "temp": 71, "power_mw": 310000},
-    {"name": b"RTX 3060", "util": 5, "used": 1 * GIB, "total": 12 * GIB, "temp": 40, "power_mw": 20000},
+    {
+        "name": "RTX 4090",
+        "util": 75,
+        "used": 18 * GIB,
+        "total": 24 * GIB,
+        "temp": 71,
+        "power_mw": 310000,
+    },
+    {
+        "name": b"RTX 3060",
+        "util": 5,
+        "used": 1 * GIB,
+        "total": 12 * GIB,
+        "temp": 40,
+        "power_mw": 20000,
+    },
 ]
 
 
@@ -22,15 +36,31 @@ def test_read_gpus_reports_each_nvidia_device(modules):
     gpus = read_gpus()
 
     assert gpus == [
-        {"index": 0, "name": "RTX 4090", "util": 75.0, "vram_used": 18 * GIB,
-         "vram_total": 24 * GIB, "temp": 71.0, "power": 310.0},
-        {"index": 1, "name": "RTX 3060", "util": 5.0, "vram_used": 1 * GIB,
-         "vram_total": 12 * GIB, "temp": 40.0, "power": 20.0},
+        {
+            "index": 0,
+            "name": "RTX 4090",
+            "util": 75.0,
+            "vram_used": 18 * GIB,
+            "vram_total": 24 * GIB,
+            "temp": 71.0,
+            "power": 310.0,
+        },
+        {
+            "index": 1,
+            "name": "RTX 3060",
+            "util": 5.0,
+            "vram_used": 1 * GIB,
+            "vram_total": 12 * GIB,
+            "temp": 40.0,
+            "power": 20.0,
+        },
     ]
 
 
 def test_read_gpus_field_error_becomes_none(modules):
-    modules(pynvml=make_pynvml(TWO_DEVICES[:1], nvmlDeviceGetPowerUsage=boom), torch=None)
+    modules(
+        pynvml=make_pynvml(TWO_DEVICES[:1], nvmlDeviceGetPowerUsage=boom), torch=None
+    )
 
     (gpu,) = read_gpus()
 
@@ -45,8 +75,17 @@ def test_read_gpus_without_pynvml_uses_torch_vram(modules):
 
     gpus = read_gpus()
 
-    assert gpus == [{"index": 0, "name": "Fake CUDA 0", "util": None, "vram_used": 7_000,
-                     "vram_total": 8_000, "temp": None, "power": None}]
+    assert gpus == [
+        {
+            "index": 0,
+            "name": "Fake CUDA 0",
+            "util": None,
+            "vram_used": 7_000,
+            "vram_total": 8_000,
+            "temp": None,
+            "power": None,
+        }
+    ]
 
 
 def test_read_gpus_does_not_touch_cuda_before_comfyui_initialised_it(modules):
@@ -110,8 +149,15 @@ def test_read_gpus_device_lost_mid_session_shows_block_unavailable(modules):
     gpus = read_gpus()
 
     assert gpus[0]["util"] == 75.0
-    assert gpus[1] == {"index": 1, "name": "RTX 3060", "util": None, "vram_used": None,
-                       "vram_total": None, "temp": None, "power": None}
+    assert gpus[1] == {
+        "index": 1,
+        "name": "RTX 3060",
+        "util": None,
+        "vram_used": None,
+        "vram_total": None,
+        "temp": None,
+        "power": None,
+    }
 
 
 def test_read_gpus_driver_gone_mid_session_keeps_blocks_and_reinitialises(modules):
@@ -131,7 +177,9 @@ def test_read_gpus_driver_gone_mid_session_keeps_blocks_and_reinitialises(module
 
 
 def test_read_gpus_logs_a_repeating_error_once(modules, caplog):
-    modules(pynvml=make_pynvml(TWO_DEVICES[:1], nvmlDeviceGetPowerUsage=boom), torch=None)
+    modules(
+        pynvml=make_pynvml(TWO_DEVICES[:1], nvmlDeviceGetPowerUsage=boom), torch=None
+    )
 
     with caplog.at_level(logging.WARNING, logger="kikostats"):
         read_gpus()
@@ -141,7 +189,9 @@ def test_read_gpus_logs_a_repeating_error_once(modules, caplog):
 
 
 def test_capabilities_reflect_available_libraries(modules):
-    modules(pynvml=make_pynvml(TWO_DEVICES), psutil=None, torch=make_torch(available=True))
+    modules(
+        pynvml=make_pynvml(TWO_DEVICES), psutil=None, torch=make_torch(available=True)
+    )
     assert capabilities() == {"nvml": True, "psutil": False, "cuda": True}
 
     modules(pynvml=None, psutil=object(), torch=None)
