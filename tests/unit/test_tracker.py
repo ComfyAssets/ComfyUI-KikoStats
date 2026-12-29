@@ -249,3 +249,38 @@ def test_returned_records_are_not_shared_with_history(tracker):
     record["title"] = "changed"
 
     assert tracker.run_end("a")["nodes"][0]["title"] == "KSampler"
+
+
+def test_active_lists_runs_in_flight_with_nodes_finished_so_far(tracker, clock):
+    tracker.run_start("a")
+    start(tracker, "a", "1")
+    clock.now = 1
+    first = tracker.node_finish("a", "1", 100)
+    start(tracker, "a", "2")
+    clock.now = 2
+    second = tracker.node_finish("a", "2", None)
+    start(tracker, "a", "3")  # still running: not listed
+    tracker.run_start("b")
+
+    assert tracker.active() == [
+        {"prompt_id": "a", "started": 1700000000.0, "nodes": [first, second]},
+        {"prompt_id": "b", "started": 1700000000.0, "nodes": []},
+    ]
+
+
+def test_active_drops_a_run_when_it_ends(tracker):
+    tracker.run_start("a")
+    tracker.run_end("a")
+
+    assert tracker.active() == []
+
+
+def test_active_returns_copies(tracker):
+    tracker.run_start("a")
+    start(tracker, "a", "1")
+    tracker.node_finish("a", "1", None)
+
+    tracker.active()[0]["nodes"][0]["title"] = "changed"
+    tracker.active().clear()
+
+    assert tracker.active()[0]["nodes"][0]["title"] == "KSampler"

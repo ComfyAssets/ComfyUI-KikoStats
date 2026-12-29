@@ -11,7 +11,9 @@ from fakes import FakePromptServer
 def test_node_contract_is_unchanged():
     assert NODE_CLASS_MAPPINGS == {"ResourceMonitor": ResourceMonitorNode}
     assert NODE_DISPLAY_NAME_MAPPINGS == {"ResourceMonitor": "Resource Monitor"}
-    assert ResourceMonitorNode.CATEGORY == "ComfyAssets"
+    assert (
+        ResourceMonitorNode.CATEGORY == "🫶 ComfyAssets/🛠️ Utils"
+    )  # exactly as in 0.1.3
     assert ResourceMonitorNode.RETURN_TYPES == ("STRING", "STRING")
     assert ResourceMonitorNode.RETURN_NAMES == ("stats", "json_data")
     assert ResourceMonitorNode.INPUT_TYPES() == {"required": {}, "optional": {}}

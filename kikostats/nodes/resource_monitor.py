@@ -11,7 +11,7 @@ NULL_SAMPLE = {"t": None, "cpu": None, "ram_used": None, "ram_total": None, "gpu
 class ResourceMonitorNode:
     """Outputs the latest hardware sample as JSON. Stats show without it; it is optional."""
 
-    CATEGORY = "ComfyAssets"
+    CATEGORY = "🫶 ComfyAssets/🛠️ Utils"
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("stats", "json_data")
     FUNCTION = "monitor_resources"

@@ -116,6 +116,21 @@ class RunTracker:
         with self._lock:
             return copy.deepcopy(list(self._history))
 
+    def active(self) -> list:
+        """Runs in flight, oldest first, each with the nodes finished so far. Copies."""
+        with self._lock:
+            return [
+                {
+                    "prompt_id": prompt_id,
+                    "started": run["started"],
+                    "nodes": [
+                        self._node_record(prompt_id, node_id, run["nodes"][node_id])
+                        for node_id in run["finished"]
+                    ],
+                }
+                for prompt_id, run in self._active.items()
+            ]
+
     def _pause(self, node: dict) -> None:
         if node["since"] is not None:
             node["seconds"] += self._clock() - node["since"]

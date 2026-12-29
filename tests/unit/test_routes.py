@@ -29,6 +29,11 @@ def filled(monkeypatch):
         )
         tracker.node_finish(prompt_id, "1", None)
         tracker.run_end(prompt_id)
+    tracker.run_start("flying")
+    tracker.node_start(
+        "flying", "1", display_node_id="1", class_type="KSampler", title="KSampler"
+    )
+    tracker.node_finish("flying", "1", None)
     return sampler, tracker
 
 
@@ -38,7 +43,7 @@ def test_build_state_shape(modules, monkeypatch):
 
     state = build_state(sampler, tracker, per_node=True)
 
-    assert set(state) == {"capabilities", "samples", "runs"}
+    assert set(state) == {"capabilities", "samples", "runs", "active"}
     assert state["capabilities"] == {
         "nvml": True,
         "psutil": True,
@@ -48,6 +53,10 @@ def test_build_state_shape(modules, monkeypatch):
     assert [sample["t"] for sample in state["samples"]] == [10.0, 11.0]  # oldest first
     assert [run["prompt_id"] for run in state["runs"]] == ["new", "old"]  # newest first
     assert set(state["runs"][0]) == {"prompt_id", "started", "ms", "vram_peak", "nodes"}
+    assert [
+        (run["prompt_id"], run["started"], len(run["nodes"])) for run in state["active"]
+    ] == [("flying", 1700000000.0, 1)]
+    assert set(state["active"][0]) == {"prompt_id", "started", "nodes"}
 
 
 def test_build_state_reports_per_node_unavailable(modules, monkeypatch):

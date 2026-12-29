@@ -8,11 +8,12 @@ from .monitoring import capabilities
 
 
 def build_state(sampler: Any, tracker: Any, per_node: bool) -> dict:
-    """Capabilities, recent samples (oldest first) and finished runs (newest first)."""
+    """Capabilities, recent samples (oldest first), finished runs (newest first), runs in flight."""
     return {
         "capabilities": {**capabilities(), "per_node": per_node},
         "samples": sampler.snapshot(),
         "runs": tracker.runs(),
+        "active": tracker.active(),
     }
 
 
