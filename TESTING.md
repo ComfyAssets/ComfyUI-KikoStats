@@ -95,3 +95,17 @@ Write the failing test first. Python coverage must stay at or above 80%
 
 `.github/workflows/ci.yml` runs the Python tests on 3.10 and 3.13, the JavaScript tests,
 and the browser suite on Ubuntu with CPU torch and the pinned ComfyUI.
+
+## Releasing
+
+1. Bump `version` in `pyproject.toml` and merge to `main`.
+2. `.github/workflows/publish.yml` runs on any push to `main` that changes
+   `pyproject.toml` and sends the package to the [Comfy Registry](https://registry.comfy.org)
+   (node `kikostats`, publisher `kiko9`) with the `REGISTRY_ACCESS_TOKEN` secret. It can
+   also be started by hand from the Actions tab.
+
+The registry package is the tracked files minus the rules in `.comfyignore`: tests, test
+tooling, docs, screenshots and CI files stay on GitHub only. Every rule there starts with
+`/` so it cannot match a folder inside `kikostats/` or `web/`;
+`tests/unit/test_package_contents.py` checks that and that nothing ComfyUI needs at run
+time is left out.
