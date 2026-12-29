@@ -288,3 +288,29 @@ The interval route is new here: add `POST /kikostats/interval` to `kikostats/rou
 - [ ] **Step 4:** Rewrite `README.md` (what it does, screenshots, settings, the approximate-VRAM note for concurrent prompts and Dev-Utils, non-NVIDIA behaviour, toolkit attribution) and `CLAUDE.md` (actual structure and commands; remove the "planning phase" text and Chart.js/WebSocket sketches).
 - [ ] **Step 5:** Full run: `pytest tests/unit --cov=kikostats --cov-fail-under=80 && npm test --prefix tools/testing && npm run test:comfyui --prefix tools/testing` → all PASS.
 - [ ] **Step 6:** Commit `test: add real-host suite, CI and updated docs`. Open the PR; do not merge.
+
+---
+
+## Amendments after the spike (2026-12-28)
+
+These override the tasks above wherever they differ. Source: `2026-12-28-spike-findings.md`.
+
+**A1. No cached count.** ComfyUI gives no reliable signal for cached nodes. `RunRecord` loses `cached`; `node_finish` without a prior `node_start` returns `None` and is otherwise ignored. Drop `test_finish_without_start_counts_as_cached…` in favour of `test_finish_without_start_is_ignored`. The panel's last line reads `N nodes ran` instead of `N nodes cached`. Task 10's cached-run spec asserts: badges clear, table shows only the nodes that ran.
+
+**A2. Run-start event.** New broadcast event `kikostats.run_start` with `{prompt_id: str, started: float}`, emitted by the wrapper right after `tracker.run_start`. The frontend calls `store.runStarted(promptId)` from this event, not from ComfyUI's `execution_start` (which reaches only the queuing tab).
+
+**A3. Hook seam.** `install` wraps the attribute `execution.reset_progress_state`; after calling the original it takes the registry from `comfy_execution.progress.progress_registries[prompt_id]` and registers a **new** handler instance per prompt. Callbacks arrive on the `prompt_worker` thread; `emit` must use `PromptServer.send_sync`.
+
+**A4. Run-time expansion children are not tracked.** In the handler, a node whose `dynprompt.get_display_node_id(node_id) != node_id` (ids like `12.0.0.1`) is skipped in `start`, `pending` and `finish`: no tracker call, no VRAM reset, no event. The parent's record already covers its time and peak. Replace `test_expanded_node_uses_display_node_id` with `test_expansion_child_is_skipped_and_does_not_reset_vram` (child `12.0.0.1`, display `12`). Add `test_subgraph_node_is_tracked_under_its_own_id` (`4:2`, display `4:2`). Title falls back to `class_type` when `_meta.title` is absent.
+
+**A5. Node identity in the browser.** `nodeResults` is keyed by `display_node_id`, which for a node inside a subgraph is the colon-joined path of subgraph node ids plus its own id (`4:2`). `web/badges/index.js` exports `executionId(node) -> string` that builds that path from the node's position in the graph hierarchy; root nodes give `"2"`. `resolveNode(app, executionId) -> {node, rootNode} | null` walks `rootGraph.getNodeById(...).subgraph` down the path. Row click centres `rootNode` (the outermost node) and does nothing when resolution fails. Unit tests with fake graphs: root node; depth-1 and depth-2 subgraph nodes; inner node `2` under subgraph `4` does not match root result `2`; missing node → `null`.
+
+**A6. One badge module, thunks, never throw.** `web/badges/classic.js` and `nodes2.js` are not created. In the extension's `nodeCreated`, push one thunk onto `node.badges` and leave it for the node's life: `() => new window.LGraphBadge({ text })` where `text` is `badgeText(...)` for this node's result, or `""` when there is no result or badges are off. The whole thunk body is in `try/catch` returning an empty-text badge on any error (a throwing thunk blanks the Classic canvas and breaks the node in Nodes 2.0). `mountBadges` no longer adds/removes badges; it only triggers refreshes.
+
+**A7. Refresh trigger.** On store change affecting `nodeResults` or on a badge-setting change: `app.canvas.setDirty(true, true)` immediately (Classic), and for Nodes 2.0 bump a hidden numeric setting `KikoStats.Badges.Revision` that every thunk reads via `app.extensionManager.setting.get`. Each bump is a `POST /api/settings/...`, so bumps are throttled: at most one per 500 ms (trailing edge guaranteed, so the final state always shows). `refreshScheduler({ bump, now, setTimer, interval = 500 })` is a pure-testable function: tests `first call bumps immediately`, `calls within 500 ms collapse into one trailing bump`, `no bump when nothing was requested`. The setting is registered hidden (not shown in the settings dialog).
+
+**A8. Panel lifecycle.** `render(container)` first disposes any previous mount, then mounts; `destroy()` disposes and is safe to call repeatedly. Nothing is measured at render time: charts size themselves from a `ResizeObserver` on their canvas wrapper and skip drawing at zero width. The sidebar call is exactly the shape in findings §3 (`type: "custom"`).
+
+**A9. Test host.** The suite never points the toolkit launcher at `/home/vito/comfy/ComfyUI`. `tools/testing/comfyui-host.mjs` keeps its own clean clone at the pinned SHA under `tools/testing/.cache/ComfyUI` (gitignored; created with `git clone` from `KIKOSTATS_COMFY_SOURCE`, default the upstream URL in CI and the local checkout path here), and runs it with the interpreter in `KIKOSTATS_TEST_PYTHON`. The loopback check watches network requests (`page.on('request')`), not console errors.
+
+**A10. Extra browser specs (Task 10).** `badge shows on a node inside a subgraph and not on a same-numbered root node`; `badges appear on nodes of a workflow loaded from file` (both untested in the spike). If either cannot be made to work with supported APIs, stop and report.
