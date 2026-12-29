@@ -1,0 +1,32 @@
+/* KikoStats views. Colours come from the toolkit's .ca-tools variables (controls.css). */
+/* In the sidebar the panel sits on ComfyUI's own surface, which the toolkit theme follows. */
+.ca-tools.kikostats-panel { box-sizing: border-box; padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 12px; background: transparent; }
+.ca-tools :where(.ks-block-title, .ks-note, .ks-error) { margin: 0; }
+.ca-tools .ks-meters { display: flex; flex-direction: column; gap: 12px; }
+.ca-tools .ks-block-title { font-size: 12px; font-weight: 600; margin-block-end: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-tools .ks-meter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+.ca-tools .ks-meter { min-inline-size: 0; padding: 6px 8px; background: var(--ca-field); border: 1px solid var(--ca-line); border-radius: 6px; }
+.ca-tools .ks-meter-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; }
+.ca-tools .ks-meter-label { font-size: 11px; color: var(--ca-muted); }
+.ca-tools .ks-meter-value { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ca-tools .ks-chart { block-size: 28px; margin-block-start: 4px; }
+.ca-tools .ks-chart canvas { display: block; inline-size: 100%; block-size: 100%; }
+.ca-tools .ks-note { color: var(--ca-muted); font-size: 12px; }
+.ca-tools .ks-actions { display: flex; justify-content: flex-end; }
+.ca-tools .ks-error { padding: 6px 8px; border: 1px solid var(--ca-error); border-radius: 5px; background: var(--ca-error-bg); color: var(--ca-error-text); font-size: 12px; }
+.ca-tools .ks-error[hidden], .ca-tools .ks-table[hidden] { display: none; }
+.ca-tools .ks-runs { display: flex; flex-direction: column; gap: 8px; padding-block-start: 12px; border-block-start: 1px solid var(--ca-line); }
+.ca-tools .ks-run-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ca-tools .ks-run-picker { max-inline-size: 100%; }
+.ca-tools .ks-total { font-variant-numeric: tabular-nums; }
+.ca-tools .ks-table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.ca-tools .ks-table :where(th, td) { padding: 3px 4px; text-align: end; white-space: nowrap; border-block-end: 1px solid var(--ca-line); }
+.ca-tools .ks-table th { font-size: 11px; font-weight: 500; color: var(--ca-muted); }
+.ca-tools .ks-table :where(th, td):first-child { text-align: start; inline-size: 44%; padding-inline-start: 0; }
+.ca-tools .ks-table .ks-node { display: block; inline-size: 100%; min-block-size: 24px; padding: 2px 4px; border: 0; border-radius: 4px; background: transparent; text-align: start; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; }
+.ca-tools .ks-table .ks-node:hover { background: var(--ca-hover); }
+.ca-tools .ks-slower { color: var(--ca-error-text); }
+.ca-tools .ks-faster { color: var(--ca-focus); }
+.ca-tools .ks-compact { gap: 8px; }
+.ca-tools .ks-compact .ks-chart { block-size: 20px; }
+@media (pointer: coarse) { .ca-tools .ks-table .ks-node { min-block-size: 40px; } }
