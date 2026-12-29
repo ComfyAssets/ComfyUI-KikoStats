@@ -1,153 +1,114 @@
 # ComfyUI-KikoStats
 
-Real-time GPU and system resource monitoring for ComfyUI with **per-node performance tracking**.
+Always-on performance stats for ComfyUI. After a run, every node shows what it cost, and a
+sidebar panel shows live hardware load and where the run's time went. No node has to be
+added to the workflow.
 
-## ✨ Features
+Works in the Classic and the Nodes 2.0 renderer, in dark and light themes, and offline.
 
-- 📊 **Real-time Resource Monitoring**
+![The KikoStats sidebar panel](docs/screenshots/panel/classic-dark.png)
 
-  - GPU utilization, VRAM usage, temperature, and power draw
-  - CPU usage and RAM statistics
-  - Updates every second via WebSocket
+## What you get
 
-- 🎯 **Per-Node Performance Tracking** (Unique Feature!)
+**Badges on nodes.** When a node finishes it gets a badge with its execution time and its
+peak VRAM, for example `12.4s · 9.8 GB`. Starting the next run clears the badges; nodes that
+run again get new ones, and nodes ComfyUI skipped because they were cached stay without.
 
-  - Track CPU and GPU usage for each individual node
-  - Measure execution time per node
-  - Identify workflow bottlenecks
-  - See which nodes consume the most resources
+![Badges after a run](docs/screenshots/badges/classic.png)
 
-- 🎨 **Clean, Integrated UI**
+**A KikoStats tab in the sidebar** with:
 
-  - Embedded monitoring display in the node
-  - Expandable node performance list
-  - Real-time updates without workflow execution
-  - Professional dark theme design
+- one block per GPU: utilisation, VRAM, temperature and power, each as the current value
+  and a chart of the last two minutes; then CPU and RAM;
+- a **Free memory** button, which asks ComfyUI to unload models and free its cache;
+- a run table: one row per node that ran, slowest first, with its time, the change against
+  the previous run, and peak VRAM. Click a row to select and centre that node;
+- the last 10 runs, to pick from.
 
-- 🚀 **Minimal Performance Impact**
-  - Thread-safe background monitoring (<0.5% CPU)
-  - No impact on ComfyUI execution
-  - Smart resource sampling
+**The Resource Monitor node** from KikoStats 0.1 still exists, so old workflows keep
+loading. It now shows the same meters in a compact view and outputs the latest readings as
+JSON on `json_data`. You no longer need it to see stats.
 
-## Installation
+## Install
 
-### Method 1: Clone into ComfyUI custom nodes directory
+Clone this repository into ComfyUI's `custom_nodes` folder, install its requirements into
+ComfyUI's Python environment, and restart ComfyUI:
 
-```bash
-cd ComfyUI/custom_nodes/
+```sh
 git clone https://github.com/ComfyAssets/ComfyUI-KikoStats.git
-cd ComfyUI-KikoStats
-pip install -r requirements.txt
+pip install -r ComfyUI-KikoStats/requirements.txt
 ```
 
-### Method 2: Manual installation
+The requirements are `nvidia-ml-py` and `psutil`; both are optional at run time (see below).
 
-1. Download/copy the `ComfyUI-KikoStats` folder to your `ComfyUI/custom_nodes/` directory
-2. Install dependencies:
-   ```bash
-   pip install nvidia-ml-py psutil
-   ```
+## Settings
 
-### Method 3: ComfyUI Manager
+In ComfyUI's settings, under **KikoStats**:
 
-_Coming soon - will be available through ComfyUI Manager_
+| Setting | Default | Meaning |
+|---|---|---|
+| Show time and VRAM badges on nodes | on | turn node badges on or off |
+| Badge content | Time and peak VRAM | or time only |
+| Sample interval (seconds) | 1 | how often hardware is read, 0.5 to 5 |
 
-## Usage
+## Things to know
 
-1. **Restart ComfyUI** after installation
-2. In ComfyUI, add a new node and search for "Resource Monitor"
-3. Find it under the **ComfyAssets** category
-4. Click **"Start Monitoring"** button to see real-time stats
-5. Run any workflow to see per-node performance data
+- **Nodes 2.0 badge refresh writes a hidden setting.** The Nodes 2.0 renderer only redraws
+  a badge when a setting it read changes, so KikoStats bumps a hidden setting
+  (`KikoStats.Badges.Revision`) to refresh badges. That is one small settings write, at
+  most once every 500 ms, and only while Nodes 2.0 is the active renderer.
+- **Peak VRAM is process-wide and approximate.** It is torch's peak allocation counter,
+  reset when a node starts and read when it finishes. The counter belongs to the whole
+  ComfyUI process, so with several prompts in flight at once, or with another extension
+  that resets it (ComfyUI-Dev-Utils does), a node's figure can include or miss memory that
+  was not its own. Memory not allocated through torch is not counted.
+- **Without an NVIDIA GPU you get VRAM only.** Utilisation, temperature and power come
+  from NVIDIA's NVML. On other GPUs, or without `nvidia-ml-py`, the GPU block shows VRAM
+  from torch where torch can report it, and dashes for the rest. Without `psutil`, CPU and
+  RAM show dashes. Timings always work.
+- **There is no count of cached nodes.** ComfyUI does not report which nodes it skipped
+  because they were cached, so the table lists the nodes that ran and says how many.
+- **Nodes created at run time** by a node that expands into a subgraph are not listed
+  separately; their time and memory are part of the node that created them.
+- **Stats are not kept across a ComfyUI restart**, and nothing is sent anywhere: KikoStats
+  makes no request that leaves your machine.
 
-### Understanding the Display
+## Known limits
 
-**Real-time Stats:**
+- A node with the same id and the same type as a node of the last run shows that run's
+  badge until the next run, for example after loading a different workflow.
+- In Nodes 2.0, a Resource Monitor node that is smaller than its content (or on a machine
+  with several GPUs) lets the meters spill below the node instead of scrolling. Resize the
+  node. Classic scrolls.
+- Badges use LiteGraph's default badge colours in both themes.
+- A subgraph used more than once: a node inside it shows the result of the first use that
+  has one.
 
-```
-🖥️ GPU: 45%
-VRAM: 1024MB / 24576MB
-Temp: 37°C
+## If per-node stats are missing
 
-💻 CPU: 12.5%
-RAM: 3831MB / 64197MB
-```
-
-**Per-Node Performance (after workflow execution):**
-
-```
-📊 Node Performance
-KSampler: 12.8% CPU, 87.3% GPU
-          (15.7s)
-VAE Decode: 15.2% CPU, 45.8% GPU
-          (2.3s)
-Load Checkpoint: 8.2% CPU, 12.1% GPU
-          (1.2s)
-```
-
-## Troubleshooting
-
-### Node doesn't appear in ComfyUI
-
-1. **Restart ComfyUI completely** (most common fix)
-2. Check ComfyUI console for error messages during startup
-3. Verify the folder is in the correct location: `ComfyUI/custom_nodes/ComfyUI-KikoStats/`
-4. Check that dependencies are installed: `pip install nvidia-ml-py psutil`
-
-### GPU monitoring shows "Not Available"
-
-- Requires NVIDIA GPU with drivers installed
-- Install nvidia-ml-py: `pip install nvidia-ml-py`
-- Check that NVIDIA drivers are working: `nvidia-smi`
-
-### System monitoring shows "Not Available"
-
-- Install psutil: `pip install psutil`
-
-## Node Reference
-
-### ResourceMonitor
-
-**Category**: ComfyAssets  
-**Inputs**:
-
-- `update_interval` (FLOAT): Monitoring refresh rate in seconds (0.1-60.0)
-- `display_mode` (CHOICE): Output format - "text", "json", or "both"
-- `enable_gpu` (BOOLEAN): Enable GPU monitoring (optional)
-- `enable_system` (BOOLEAN): Enable system monitoring (optional)
-
-**Outputs**:
-
-- `stats` (STRING): Formatted monitoring statistics
-- `json_data` (STRING): JSON data for chaining to other nodes
-
-## Requirements
-
-- **Core**: Python 3.7+
-- **GPU Monitoring**: nvidia-ml-py (for NVIDIA GPUs)
-- **System Monitoring**: psutil
-- **ComfyUI**: Compatible with recent versions
-
-## Performance
-
-- **CPU Overhead**: <0.5% typical usage
-- **Memory**: Minimal impact with circular buffers
-- **Thread Safety**: Background monitoring doesn't block ComfyUI execution
-
-## What Makes KikoStats Different?
-
-| Feature               | KikoStats | Crystools | Elegant Monitor |
-| --------------------- | --------- | --------- | --------------- |
-| Real-time monitoring  | ✅        | ✅        | ✅              |
-| **Per-node tracking** | ✅        | ❌        | ❌              |
-| GPU stats             | ✅        | ✅        | ✅              |
-| CPU/RAM stats         | ✅        | ✅        | ✅              |
-| Embedded UI           | ✅        | ❌        | ✅              |
-| WebSocket updates     | ✅        | ✅        | ❌              |
-| Execution timing      | ✅        | ❌        | ❌              |
+KikoStats learns about each node through one hook in ComfyUI's execution code. On a ComfyUI
+version where that hook is missing it logs one line at startup
+(`per-node stats are unavailable on this ComfyUI version`), the panel says the same, and the
+live hardware meters keep working. It is tested against ComfyUI `42fcf290` with frontend
+1.62.3.
 
 ## Development
 
-## License
+See [TESTING.md](TESTING.md). In short:
 
-MIT License - see [LICENSE](LICENSE) file for details.
+```sh
+make setup && make coverage                           # Python unit tests
+npm ci --ignore-scripts --prefix tools/testing
+make test-js                                          # JavaScript unit tests
+make test-comfyui                                     # browser suite on a disposable ComfyUI
+```
+
+## Credits
+
+The panel's controls and the test host come from the
+[ComfyAssets Toolkit](https://github.com/ComfyAssets/ComfyAssets-Toolkit) (MIT); a pinned
+copy of its controls is checked in under `web/ui/` (see `web/ui/TOOLKIT.md`). The per-node
+time badge was inspired by
+[ComfyUI-Dev-Utils](https://github.com/ty0x2333/ComfyUI-Dev-Utils).
+
+MIT licensed.

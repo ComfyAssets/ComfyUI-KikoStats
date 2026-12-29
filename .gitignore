@@ -120,3 +120,6 @@ temp/
 # Local configuration files
 config.local.*
 .env.local
+# Browser suite: its own ComfyUI clone, logs and traces
+tools/testing/.cache/
+tools/testing/test-results/

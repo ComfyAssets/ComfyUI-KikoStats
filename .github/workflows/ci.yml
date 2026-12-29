@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }} unit tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest tests/unit --cov=kikostats --cov-report=term-missing --cov-fail-under=80
+
+  javascript:
+    name: JavaScript unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --prefix tools/testing
+      - run: npm test --prefix tools/testing
+
+  comfyui:
+    name: Browser suite on a real ComfyUI (CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KIKOSTATS_TEST_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci --ignore-scripts --prefix tools/testing
+      # Clones ComfyUI at the revision pinned in tools/testing/comfyui-runtime.json.
+      - run: npm run comfyui:prepare --prefix tools/testing
+      - name: Install CPU torch, ComfyUI's requirements and ours
+        run: |
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r tools/testing/.cache/ComfyUI/requirements.txt
+          pip install -r requirements.txt
+      - run: npx playwright install --with-deps chromium
+        working-directory: tools/testing
+      - run: npm run test:comfyui --prefix tools/testing
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: comfyui-test-results
+          path: tools/testing/test-results/
+          retention-days: 7

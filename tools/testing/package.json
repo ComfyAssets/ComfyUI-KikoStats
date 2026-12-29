@@ -4,9 +4,12 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test ../../tests/js/*.test.mjs"
+    "test": "node --test ../../tests/js/*.test.mjs",
+    "test:comfyui": "playwright test --config comfyui.config.mjs",
+    "comfyui:prepare": "node comfyui-host.mjs --prepare"
   },
   "devDependencies": {
-    "@comfyassets/toolkit": "https://codeload.github.com/ComfyAssets/ComfyAssets-Toolkit/tar.gz/9ed375a5eaac9f4b969c3f1deca23821714d5ecd"
+    "@comfyassets/toolkit": "https://codeload.github.com/ComfyAssets/ComfyAssets-Toolkit/tar.gz/9ed375a5eaac9f4b969c3f1deca23821714d5ecd",
+    "@playwright/test": "1.65.0"
   }
 }

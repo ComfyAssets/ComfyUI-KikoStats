@@ -1,6 +1,6 @@
 # ComfyUI-KikoStats Development Makefile
 
-.PHONY: help install test coverage lint format type-check quality-check clean setup dev ci
+.PHONY: help install test coverage test-js test-comfyui test-all lint format type-check quality-check clean setup dev ci
 
 # Python and virtual environment setup
 PYTHON := python3
@@ -36,6 +36,9 @@ help:
 	@echo "Testing:"
 	@echo "  test           - Run the unit tests (pytest)"
 	@echo "  coverage       - Unit tests with the 80% coverage gate"
+	@echo "  test-js        - JavaScript unit tests"
+	@echo "  test-comfyui   - Browser suite on a disposable ComfyUI"
+	@echo "  test-all       - All three"
 	@echo ""
 	@echo "Utilities:"
 	@echo "  clean          - Clean up temporary files"
@@ -86,6 +89,16 @@ test: $(VENV_DIR)
 
 coverage: $(VENV_DIR)
 	$(PYTHON_CMD) -m pytest tests/unit --cov=kikostats --cov-report=term-missing --cov-fail-under=80
+
+# JavaScript unit tests (node --test). Needs `npm ci --ignore-scripts --prefix tools/testing` once.
+test-js:
+	npm test --prefix tools/testing
+
+# Browser suite on a disposable CPU ComfyUI. See TESTING.md for KIKOSTATS_COMFY_SOURCE and KIKOSTATS_TEST_PYTHON.
+test-comfyui:
+	npm run test:comfyui --prefix tools/testing
+
+test-all: coverage test-js test-comfyui
 
 # Utilities
 clean:

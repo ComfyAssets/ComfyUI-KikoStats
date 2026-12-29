@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/Comfy-Org/ComfyUI.git",
+  "revision": "42fcf290e59d10fc02f0ffeda9a2be8232402b88",
+  "serverVersion": "0.50.0",
+  "frontendVersion": "1.62.3",
+  "pythonVersion": "3.12"
+}
