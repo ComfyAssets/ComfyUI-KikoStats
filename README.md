@@ -1,12 +1,36 @@
 # ComfyUI-KikoStats
 
+![KikoStats in ComfyUI: the sidebar panel next to a workflow whose nodes carry time and VRAM badges](docs/screenshots/hero.png)
+
 Always-on performance stats for ComfyUI. After a run, every node shows what it cost, and a
 sidebar panel shows live hardware load and where the run's time went. No node has to be
 added to the workflow.
 
 Works in the Classic and the Nodes 2.0 renderer, in dark and light themes, and offline.
 
-![The KikoStats sidebar panel](docs/screenshots/panel/classic-dark.png)
+## What changed since 0.1
+
+KikoStats 0.1 was one node, Resource Monitor, that you added to a workflow to see anything.
+0.2 is always on:
+
+- **No node needed.** Install it and the stats are there for every workflow.
+- **Badges on every node.** Each node that ran shows its time and peak VRAM on the canvas.
+- **A sidebar panel replaces the large in-node UI.** Live meters and the run table live in
+  the KikoStats sidebar tab.
+- **Time and peak VRAM replace per-node CPU% and GPU%.** Those percentages came from a
+  sampler that reads the hardware once a second, so for a node that runs for less than a
+  few seconds they were noise. Time and peak VRAM are measured for the node itself.
+- **Chart.js is gone**, and with it the download from a CDN. The charts are drawn by
+  KikoStats, so everything works offline.
+- **The Resource Monitor node is kept**, with a compact view, so workflows saved with 0.1
+  still load.
+- **Classic and Nodes 2.0** are both supported.
+- The panel is built on the [ComfyAssets Toolkit](https://github.com/ComfyAssets/ComfyAssets-Toolkit)
+  controls.
+
+**Upgrading from 0.1:** update the `ComfyUI-KikoStats` folder (`git pull`, or update it in
+ComfyUI Manager) and restart ComfyUI. There is nothing to migrate. Workflows that contain
+a Resource Monitor node load as before, and you can delete the node from them when you like.
 
 ## What you get
 
@@ -14,7 +38,12 @@ Works in the Classic and the Nodes 2.0 renderer, in dark and light themes, and o
 peak VRAM, for example `12.4s · 9.8 GB`. Starting the next run clears the badges; nodes that
 run again get new ones, and nodes ComfyUI skipped because they were cached stay without.
 
-![Badges after a run](docs/screenshots/badges/classic.png)
+| Classic | Nodes 2.0 |
+|---|---|
+| ![Badges in the Classic renderer](docs/screenshots/badges/classic.png) | ![Badges in the Nodes 2.0 renderer](docs/screenshots/badges/nodes2.png) |
+
+Here only the prompt was changed before the last run, so the checkpoint loader, the empty
+latent and the negative prompt were cached and have no badge.
 
 **A KikoStats tab in the sidebar** with:
 
@@ -25,9 +54,21 @@ run again get new ones, and nodes ComfyUI skipped because they were cached stay 
   the previous run, and peak VRAM. Click a row to select and centre that node;
 - the last 10 runs, to pick from.
 
+| Classic, dark | Classic, light | Nodes 2.0, dark |
+|---|---|---|
+| ![The panel in the Classic renderer, dark theme](docs/screenshots/panel/classic-dark.png) | ![The panel in the Classic renderer, light theme](docs/screenshots/panel/classic-light.png) | ![The panel in the Nodes 2.0 renderer](docs/screenshots/panel/nodes2-dark.png) |
+
+The Δ column is the change in seconds against the same node in the run before: blue is
+faster, red is slower, and `new` means the node did not run last time. Below, the second
+run of a workflow, where the model was already loaded:
+
+<img src="docs/screenshots/panel/run-table.png" alt="The run table with the run picker and changes against the previous run" width="315">
+
 **The Resource Monitor node** from KikoStats 0.1 still exists, so old workflows keep
 loading. It now shows the same meters in a compact view and outputs the latest readings as
 JSON on `json_data`. You no longer need it to see stats.
+
+<img src="docs/screenshots/legacy-node/compact.png" alt="The Resource Monitor node's compact view" width="352">
 
 ## Install
 
@@ -50,6 +91,8 @@ In ComfyUI's settings, under **KikoStats**:
 | Show time and VRAM badges on nodes | on | turn node badges on or off |
 | Badge content | Time and peak VRAM | or time only |
 | Sample interval (seconds) | 1 | how often hardware is read, 0.5 to 5 |
+
+<img src="docs/screenshots/settings.png" alt="The KikoStats section of ComfyUI's settings" width="659">
 
 ## Things to know
 
