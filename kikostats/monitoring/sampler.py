@@ -61,7 +61,8 @@ class Sampler:
 
     def set_interval(self, seconds: float) -> float:
         """Set the sampling interval, kept within 0.5–5 s. Returns the interval now in use."""
-        if isinstance(seconds, (int, float)) and math.isfinite(seconds):
+        is_number = isinstance(seconds, (int, float)) and not isinstance(seconds, bool)
+        if is_number and math.isfinite(seconds):
             self.interval = min(MAX_INTERVAL, max(MIN_INTERVAL, float(seconds)))
             self._wake.set()
         return self.interval

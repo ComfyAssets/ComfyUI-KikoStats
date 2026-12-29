@@ -1,4 +1,5 @@
 import asyncio
+import threading
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
@@ -7,6 +8,7 @@ from fakes import make_pynvml, make_torch
 from kikostats.execution.tracker import RunTracker
 from kikostats.monitoring import sampler as sampler_module
 from kikostats.monitoring.sampler import Sampler
+from kikostats import routes as routes_module
 from kikostats.routes import build_state, register_routes
 
 
@@ -57,12 +59,6 @@ def test_build_state_shape(modules, monkeypatch):
         (run["prompt_id"], run["started"], len(run["nodes"])) for run in state["active"]
     ] == [("flying", 1700000000.0, 1)]
     assert set(state["active"][0]) == {"prompt_id", "started", "nodes"}
-
-
-def test_build_state_reports_per_node_unavailable(modules, monkeypatch):
-    modules(pynvml=None, psutil=None, torch=None)
-    sampler, tracker = filled(monkeypatch)
-
     assert (
         build_state(sampler, tracker, per_node=False)["capabilities"]["per_node"]
         is False
@@ -86,3 +82,31 @@ def test_state_route_returns_json(modules, monkeypatch):
 
     assert (status, content_type) == (200, "application/json")
     assert body == build_state(sampler, tracker, per_node=True)
+
+
+def test_state_route_builds_the_state_off_the_event_loop(modules, monkeypatch):
+    # build_state waits for the lock the sampler holds across driver calls.
+    modules(pynvml=None, psutil=None, torch=None)
+    sampler, tracker = filled(monkeypatch)
+    built_on = []
+
+    def recording_build_state(*args, **kwargs):
+        built_on.append(threading.current_thread())
+        return {"ok": True}
+
+    monkeypatch.setattr(routes_module, "build_state", recording_build_state)
+    routes = web.RouteTableDef()
+    register_routes(routes, sampler, tracker, per_node=True)
+
+    async def fetch():
+        app = web.Application()
+        app.add_routes(routes)
+        async with TestClient(TestServer(app)) as client:
+            response = await client.get("/kikostats/state")
+            return threading.current_thread(), await response.json()
+
+    loop_thread, body = asyncio.run(fetch())
+
+    assert body == {"ok": True}
+    assert len(built_on) == 1
+    assert built_on[0] is not loop_thread

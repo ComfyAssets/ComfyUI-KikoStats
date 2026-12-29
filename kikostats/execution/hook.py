@@ -28,7 +28,7 @@ Emit = Callable[[str, dict], None]
 
 
 def _guarded(method: Callable) -> Callable:
-    """Turn any error in a callback into one warning per distinct error."""
+    """Turn any error in a callback into one warning per kind of error."""
 
     @functools.wraps(method)
     def wrapper(*args: Any, **kwargs: Any) -> None:
@@ -36,7 +36,7 @@ def _guarded(method: Callable) -> Callable:
             method(*args, **kwargs)
         except Exception as error:
             warn_once(
-                f"hook:{type(error).__name__}:{error}",
+                f"hook:{type(error).__name__}",
                 "KikoStats per-node tracking error: %r",
                 error,
             )

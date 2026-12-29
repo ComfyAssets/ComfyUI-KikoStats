@@ -1,5 +1,6 @@
 """HTTP routes: what a browser tab needs to fill itself in when it opens."""
 
+import asyncio
 from typing import Any
 
 from aiohttp import web
@@ -22,4 +23,7 @@ def register_routes(routes: Any, sampler: Any, tracker: Any, per_node: bool) -> 
 
     @routes.get("/kikostats/state")
     async def get_state(request: web.Request) -> web.Response:
-        return web.json_response(build_state(sampler, tracker, per_node))
+        # Reading capabilities waits for the lock the sampler holds across driver calls,
+        # so it must not run on the server's event loop.
+        state = await asyncio.to_thread(build_state, sampler, tracker, per_node)
+        return web.json_response(state)

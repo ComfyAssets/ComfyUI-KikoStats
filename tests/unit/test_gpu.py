@@ -202,3 +202,19 @@ def test_capabilities_nvml_false_when_init_fails(modules):
     modules(pynvml=make_pynvml(TWO_DEVICES, nvmlInit=boom), psutil=None, torch=None)
 
     assert capabilities()["nvml"] is False
+
+
+def test_read_gpus_keeps_known_blocks_while_nvml_will_not_restart(modules):
+    fake = make_pynvml(TWO_DEVICES)
+    modules(pynvml=fake, torch=None)
+    read_gpus()
+    fake.nvmlDeviceGetCount = boom
+    read_gpus()  # the driver goes away; NVML is restarted on the next read
+    fake.nvmlInit = boom
+
+    gpus = read_gpus()
+
+    assert [(gpu["index"], gpu["name"], gpu["util"]) for gpu in gpus] == [
+        (0, "RTX 4090", None),
+        (1, "RTX 3060", None),
+    ]

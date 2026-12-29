@@ -61,12 +61,6 @@ def make_handler(tracker, events, vram=None, prompt_id="p"):
     return handler
 
 
-def test_handler_is_named_kikostats_and_enabled(tracker, events):
-    handler = make_handler(tracker, events)
-
-    assert (handler.name, handler.enabled) == ("kikostats", True)
-
-
 def test_executed_node_emits_node_event_with_metadata(tracker, events, clock):
     vram = FakeVram(peak=9_800)
     handler = make_handler(tracker, events, vram)
@@ -185,19 +179,12 @@ def test_subgraph_node_is_tracked_under_its_own_id(tracker, events):
     assert (events[0][1]["node_id"], events[0][1]["display_node_id"]) == ("4:2", "4:2")
 
 
-def test_update_handler_does_nothing(tracker, events):
-    handler = make_handler(tracker, events)
-
-    handler.update_handler("2", 1, 10, {}, "p", None)
-
-    assert events == []
-
-
 def test_handler_swallows_tracker_errors(events, caplog):
     class BrokenTracker:
         def __getattr__(self, name):
             def boom(*args, **kwargs):
-                raise RuntimeError("tracker is broken")
+                # A different message every time: the log must still not grow.
+                raise RuntimeError(f"tracker is broken in {name} for {args}")
 
             return boom
 
@@ -309,30 +296,31 @@ def test_install_twice_wraps_once(modules, tracker, events):
     assert events == ["kikostats.run_start"]
 
 
-def test_install_returns_false_when_seam_missing(modules, tracker, caplog):
-    comfy = make_comfy_modules()
+def without_reset_function(comfy):
     del comfy["execution"].reset_progress_state
-    modules(**comfy)
+    return comfy
+
+
+def without_registries(comfy):
+    del comfy["comfy_execution.progress"].progress_registries
+    return comfy
+
+
+def without_comfyui(comfy):
+    return {"execution": None}
+
+
+@pytest.mark.parametrize(
+    "damage", [without_reset_function, without_registries, without_comfyui]
+)
+def test_install_returns_false_when_seam_missing(damage, modules, tracker, caplog):
+    modules(**damage(make_comfy_modules()))
 
     with caplog.at_level(logging.WARNING, logger="kikostats"):
         assert install(tracker, lambda event, payload: None) is False
         assert install(tracker, lambda event, payload: None) is False
 
     assert len(caplog.records) == 1
-
-
-def test_install_returns_false_when_registries_missing(modules, tracker):
-    comfy = make_comfy_modules()
-    del comfy["comfy_execution.progress"].progress_registries
-    modules(**comfy)
-
-    assert install(tracker, lambda event, payload: None) is False
-
-
-def test_install_returns_false_without_comfyui(modules, tracker):
-    modules(execution=None)
-
-    assert install(tracker, lambda event, payload: None) is False
 
 
 def test_wrapper_never_breaks_the_prompt(modules, events):

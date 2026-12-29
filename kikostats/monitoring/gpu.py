@@ -79,7 +79,8 @@ def _ensure_nvml(pynvml: Any) -> bool:
 
 def _read_nvml(pynvml: Any) -> list:
     if not _ensure_nvml(pynvml):
-        return []
+        # GPUs seen earlier stay on screen as unavailable until NVML comes back.
+        return [_blank(index) for index in range(_state["count"])]
     count = _attempt("GPU count", pynvml.nvmlDeviceGetCount)
     if count is None:
         # The driver went away. Keep the blocks we knew about, and start NVML again next time.

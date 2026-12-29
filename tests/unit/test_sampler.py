@@ -193,3 +193,10 @@ def test_latest_is_none_before_the_first_sample(readers):
     assert sampler.latest() is None
     sample = sampler.sample_once()
     assert sampler.latest() == sample
+
+
+def test_set_interval_rejects_a_boolean(readers):
+    sampler = Sampler(lambda sample: None, interval=2.0)
+
+    assert sampler.set_interval(True) == 2.0
+    assert sampler.interval == 2.0

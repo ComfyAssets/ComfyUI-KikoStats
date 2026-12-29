@@ -32,14 +32,14 @@ def start(prompt_server: Any) -> Runtime:
     with _lock:
         if _current is not None:
             return _current
-        sampler = Sampler(
-            lambda sample: prompt_server.send_sync("kikostats.sample", sample)
-        )
+        # Take what we need from the server first: if it is missing, fail before
+        # ComfyUI's execution module has been patched.
+        routes = prompt_server.routes
+        send_sync = prompt_server.send_sync
+        sampler = Sampler(lambda sample: send_sync("kikostats.sample", sample))
         tracker = RunTracker()
-        per_node = install(
-            tracker, lambda event, payload: prompt_server.send_sync(event, payload)
-        )
-        register_routes(prompt_server.routes, sampler, tracker, per_node)
+        per_node = install(tracker, lambda event, payload: send_sync(event, payload))
+        register_routes(routes, sampler, tracker, per_node)
         sampler.start()
         _current = Runtime(sampler, tracker, per_node)
         return _current

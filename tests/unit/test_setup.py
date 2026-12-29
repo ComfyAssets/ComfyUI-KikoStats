@@ -126,3 +126,25 @@ def test_custom_node_entry_point_survives_a_failing_setup(modules, caplog):
         assert len(caplog.records) == 1
     finally:
         unload("kikostats_as_custom_node")
+
+
+def test_setup_on_a_broken_server_leaves_comfyui_unpatched(modules, monkeypatch):
+    quiet_readers(monkeypatch)
+    comfy = make_comfy_modules()
+    original = comfy["execution"].reset_progress_state
+    modules(**comfy, torch=None)
+
+    class ServerWithoutRoutes:
+        def send_sync(self, event, data, sid=None):
+            pass
+
+    try:
+        kikostats.setup(ServerWithoutRoutes())
+    except AttributeError:
+        pass
+    else:
+        raise AssertionError("setup should fail on a server without routes")
+
+    assert comfy["execution"].reset_progress_state is original
+    assert runtime.current() is None
+    assert sampler_threads() == []
