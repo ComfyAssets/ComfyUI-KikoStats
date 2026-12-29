@@ -5,6 +5,7 @@ import { api } from '../../scripts/api.js';
 import { app } from '../../scripts/app.js';
 import { CONTENT_SETTING, mountBadges, REVISION_SETTING, SHOW_SETTING } from './badges/index.js';
 import { followServer } from './live.js';
+import { attachMetersView, isResourceMonitor } from './resource_monitor_node.js';
 import { createStore } from './store.js';
 import { mountPanel } from './views/panel.js';
 
@@ -49,6 +50,12 @@ app.registerExtension({
     nodeCreated(node) {
         // One badge function per node, for the node's life; it shows nothing until the node has a result.
         if (Array.isArray(node.badges)) node.badges.push(badges.thunkFor(node));
+        if (!isResourceMonitor(node)) return;
+        try {
+            attachMetersView(node, { store, settings: app.ui?.settings });
+        } catch (error) {
+            reportError(error); // the node still loads, without its meters
+        }
     },
     setup() {
         app.extensionManager.registerSidebarTab({

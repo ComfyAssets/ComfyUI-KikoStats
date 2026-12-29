@@ -29,4 +29,8 @@
 .ca-tools .ks-faster { color: var(--ca-focus); }
 .ca-tools .ks-compact { gap: 8px; }
 .ca-tools .ks-compact .ks-chart { block-size: 20px; }
+.ca-tools .ks-compact .ks-meter { padding: 4px 6px; }
+.ca-tools .ks-compact .ks-block-title { margin-block-end: 4px; }
 @media (pointer: coarse) { .ca-tools .ks-table .ks-node { min-block-size: 40px; } }
+/* The Resource Monitor node's widget fills whatever size the node has. */
+.ca-tools.kikostats-node { box-sizing: border-box; inline-size: 100%; block-size: 100%; overflow: auto; padding: 6px 8px; border-radius: 6px; }
