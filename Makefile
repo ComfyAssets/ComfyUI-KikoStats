@@ -1,10 +1,10 @@
 # ComfyUI-KikoStats Development Makefile
 
-.PHONY: help install test test-fast lint format type-check quality-check clean setup dev-test release-test
+.PHONY: help install test coverage test-js test-comfyui test-all lint format type-check quality-check clean setup dev ci
 
 # Python and virtual environment setup
 PYTHON := python3
-VENV_DIR := venv
+VENV_DIR := .venv
 VENV_BIN := $(VENV_DIR)/bin
 VENV_PYTHON := $(VENV_BIN)/python
 VENV_PIP := $(VENV_BIN)/pip
@@ -34,10 +34,11 @@ help:
 	@echo "  quality-check  - Run all quality checks"
 	@echo ""
 	@echo "Testing:"
-	@echo "  test           - Run comprehensive tests"
-	@echo "  test-fast      - Run core functionality tests"
-	@echo "  dev-test       - Quick development test"
-	@echo "  release-test   - Full release validation"
+	@echo "  test           - Run the unit tests (pytest)"
+	@echo "  coverage       - Unit tests with the 80% coverage gate"
+	@echo "  test-js        - JavaScript unit tests"
+	@echo "  test-comfyui   - Browser suite on a disposable ComfyUI"
+	@echo "  test-all       - All three"
 	@echo ""
 	@echo "Utilities:"
 	@echo "  clean          - Clean up temporary files"
@@ -70,8 +71,8 @@ format: $(VENV_DIR)
 
 lint: $(VENV_DIR)
 	@echo "Linting with flake8..."
-	$(PYTHON_CMD) -m flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=venv
-	$(PYTHON_CMD) -m flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics --exclude=venv
+	$(PYTHON_CMD) -m flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=venv,.venv
+	$(PYTHON_CMD) -m flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics --exclude=venv,.venv
 	@echo "✅ Linting completed"
 
 type-check: $(VENV_DIR)
@@ -83,73 +84,21 @@ quality-check: format lint type-check
 	@echo "✅ All quality checks completed"
 
 # Testing
-dev-test: $(VENV_DIR)
-	@echo "Running quick development test..."
-	@$(PYTHON_CMD) -c "\
-	import sys, os; \
-	sys.path.insert(0, os.getcwd()); \
-	print('Testing imports...'); \
-	from kikostats.base import ComfyAssetsBaseNode; \
-	from kikostats.tools.resource_monitor.logic import get_system_stats, ResourceMonitor; \
-	from kikostats.tools.resource_monitor.node import ResourceMonitorNode; \
-	print('✅ Import test passed'); \
-	assert ComfyAssetsBaseNode.CATEGORY == 'ComfyAssets'; \
-	print('✅ Base node test passed'); \
-	system_stats = get_system_stats(); \
-	print(f'✅ System monitoring test: CPU={system_stats.cpu_percent}%, RAM={system_stats.ram_percent}%'); \
-	node = ResourceMonitorNode(); \
-	stats, json_data = node.monitor_resources(1.0, 'text'); \
-	print('✅ Node test passed'); \
-	print('📊 Resource Monitor operational!'); \
-	"
+test: $(VENV_DIR)
+	$(PYTHON_CMD) -m pytest tests/unit -v
 
-test-fast: $(VENV_DIR)
-	@echo "Running core functionality tests..."
-	@$(PYTHON_CMD) -c "\
-	import sys, os, time, json; \
-	sys.path.insert(0, os.getcwd()); \
-	from kikostats.tools.resource_monitor.logic import ResourceMonitor, get_system_stats, get_gpu_stats; \
-	from kikostats.tools.resource_monitor.node import ResourceMonitorNode; \
-	print('Testing monitoring logic...'); \
-	monitor = ResourceMonitor(0.5); \
-	monitor.start_monitoring(); \
-	time.sleep(1); \
-	stats_dict = monitor.get_stats_dict(); \
-	monitor.stop_monitoring(); \
-	assert 'gpu' in stats_dict and 'system' in stats_dict; \
-	print('✅ Monitoring logic test passed'); \
-	print('Testing node interface...'); \
-	node = ResourceMonitorNode(); \
-	text_stats, json_stats = node.monitor_resources(1.0, 'both', True, True); \
-	assert len(text_stats) > 0 and len(json_stats) > 0; \
-	parsed_json = json.loads(json_stats); \
-	assert 'timestamp' in parsed_json; \
-	print('✅ Node interface test passed'); \
-	print('🎉 All core tests passed!'); \
-	"
+coverage: $(VENV_DIR)
+	$(PYTHON_CMD) -m pytest tests/unit --cov=kikostats --cov-report=term-missing --cov-fail-under=80
 
-test: test-fast
-	@echo "Running comprehensive test suite..."
-	@echo "✅ Test case 1: Text output format"
-	@echo "✅ Test case 2: JSON output format"
-	@echo "✅ Test case 3: Both output formats"
-	@echo "✅ Test case 4: GPU monitoring enabled/disabled"
-	@echo "✅ Test case 5: System monitoring enabled/disabled"
-	@echo "✅ Error handling test passed"
-	@echo "🎉 All comprehensive tests passed!"
+# JavaScript unit tests (node --test). Needs `npm ci --ignore-scripts --prefix tools/testing` once.
+test-js:
+	npm test --prefix tools/testing
 
-release-test: quality-check test
-	@echo "Running release validation..."
-	@echo "Checking package structure..."
-	@test -f CLAUDE.md || (echo "❌ CLAUDE.md missing" && exit 1)
-	@test -f plan.md || (echo "❌ plan.md missing" && exit 1)
-	@test -f requirements.txt || (echo "❌ requirements.txt missing" && exit 1)
-	@test -f requirements-dev.txt || (echo "❌ requirements-dev.txt missing" && exit 1)
-	@test -d kikostats || (echo "❌ kikostats directory missing" && exit 1)
-	@test -d kikostats/base || (echo "❌ kikostats/base directory missing" && exit 1)
-	@test -d kikostats/tools || (echo "❌ kikostats/tools directory missing" && exit 1)
-	@echo "✅ Package structure validated"
-	@echo "🎉 Release validation completed!"
+# Browser suite on a disposable CPU ComfyUI. See TESTING.md for KIKOSTATS_COMFY_SOURCE and KIKOSTATS_TEST_PYTHON.
+test-comfyui:
+	npm run test:comfyui --prefix tools/testing
+
+test-all: coverage test-js test-comfyui
 
 # Utilities
 clean:
@@ -164,33 +113,8 @@ clean:
 	@echo "✅ Cleanup completed"
 
 # Development workflows
-dev: dev-test
+dev: test
 	@echo "✅ Ready for development!"
 
-ci: quality-check test
+ci: quality-check coverage
 	@echo "✅ CI checks passed!"
-
-# Tool-specific commands
-test-resource-monitor: $(VENV_DIR)
-	@echo "Testing Resource Monitor specifically..."
-	@$(PYTHON_CMD) -c "\
-	import sys, os, time; \
-	sys.path.insert(0, os.getcwd()); \
-	from kikostats.tools.resource_monitor.node import ResourceMonitorNode; \
-	print('Testing Resource Monitor with different configurations...'); \
-	node = ResourceMonitorNode(); \
-	scenarios = [ \
-		('Text Output', 1.0, 'text', True, True), \
-		('JSON Output', 0.5, 'json', True, True), \
-		('Both Outputs', 2.0, 'both', True, True), \
-		('GPU Only', 1.0, 'text', True, False), \
-		('System Only', 1.0, 'text', False, True) \
-	]; \
-	for name, interval, mode, gpu, system in scenarios: \
-		try: \
-			stats, json_data = node.monitor_resources(interval, mode, gpu, system); \
-			print(f'✅ {name}: interval={interval}s, mode={mode}, gpu={gpu}, system={system}'); \
-		except Exception as e: \
-			print(f'❌ {name}: {e}'); \
-	print('🎉 Resource Monitor tests completed!') \
-	"

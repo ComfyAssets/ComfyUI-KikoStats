@@ -1,0 +1,27 @@
+{
+  "last_node_id": 1,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "ResourceMonitor",
+      "pos": [120, 120],
+      "size": [420, 700],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        { "name": "stats", "type": "STRING", "links": null },
+        { "name": "json_data", "type": "STRING", "links": null }
+      ],
+      "properties": { "Node name for S&R": "ResourceMonitor" },
+      "widgets_values": [null]
+    }
+  ],
+  "links": [],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
